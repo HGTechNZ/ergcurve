@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session Analysis · CBHS Rowing</title>
+<style>
+:root { --bg:#0b1a2e; --card:#13263f; --line:#24405f; --ink:#eef3f8; --dim:#9fb2c5; --acc:#4fc3f7; --drill:#ffb74d; --ok:#81c784; --bad:#ef9a9a; }
+* { box-sizing:border-box; min-width:0; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui,-apple-system,Roboto,sans-serif; }
+header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:14px 20px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:5; }
+header h1 { margin:0; font-size:19px; } header .sub { color:var(--dim); font-size:13px; flex:1; }
+main { max-width:1280px; margin:0 auto; padding:16px 20px 60px; display:flex; flex-direction:column; gap:14px; }
+.card { background:var(--card); border-radius:14px; padding:14px 16px; }
+.card h2 { margin:0 0 10px; font-size:16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.card h2 .dim { font-weight:400; }
+.dim { color:var(--dim); font-size:13px; }
+button, select { font:600 14px system-ui,sans-serif; min-height:40px; border-radius:10px; border:1px solid #2d4a6b; background:var(--line); color:var(--ink); padding:0 12px; cursor:pointer; }
+button.on { background:var(--acc); color:#04223a; border-color:var(--acc); }
+button.pri { background:var(--acc); color:#04223a; border-color:var(--acc); }
+button:focus-visible, select:focus-visible { outline:3px solid var(--acc); outline-offset:2px; }
+#drop { border:2px dashed #2d4a6b; border-radius:16px; padding:48px 20px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:12px; }
+#drop.hot { border-color:var(--acc); background:#10243b; }
+.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
+.stat b { display:block; font-size:26px; font-variant-numeric:tabular-nums; }
+.stat span { color:var(--dim); font-size:12px; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; }
+.fig { position:relative; width:100%; } .fig canvas { width:100%; display:block; }
+.legend { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--dim); margin-top:6px; }
+.legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+.wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+th, td { padding:7px 8px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+th:first-child, td:first-child { text-align:left; } th { color:var(--dim); font-weight:600; font-size:12px; }
+td.warn { color:var(--drill); font-weight:700; }
+.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr)); gap:14px; }
+.note { background:#10243b; border-left:0; border-radius:10px; padding:10px 12px; font-size:14px; }
+.note b { color:var(--drill); }
+#hidden { display:none; }
+</style>
+</head>
+<body>
+<header><h1>Session Analysis</h1><span class="sub" id="hdrSub">CBHS Rowing · Boat Recorder files · processed on this computer only, nothing is uploaded</span><button id="btnOpen2" style="display:none">Open another session</button></header>
+<main>
+  <section class="card" id="drop">
+    <b style="font-size:18px">Open a session file</b>
+    <span class="dim">The .json file exported from Boat Recorder (Home → Export file). Drag it here or choose it.</span>
+    <button class="pri" id="btnOpen">Choose file</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+    <span class="dim" id="loadMsg"></span>
+  </section>
+
+  <div id="hidden">
+    <section class="card"><h2 id="sessTitle">Session</h2><div class="stats" id="overview"></div></section>
+    <section class="card" id="notesCard"><h2>Data checks</h2><div id="notes" style="display:flex;flex-direction:column;gap:8px"></div></section>
+
+    <section class="card">
+      <h2>Timeline <span class="dim">speed (line), rate (dots), drills (orange), data per seat (bars below: gaps are missing data)</span></h2>
+      <div class="fig"><canvas id="cvTime" height="320"></canvas></div>
+      <div style="margin-top:10px" class="dim">Analyse:</div>
+      <div class="chips" id="ranges" style="margin-top:6px"></div>
+      <div class="dim" id="rangeTxt" style="margin-top:6px"></div>
+    </section>
+
+    <section class="card">
+      <h2>Crew summary <span class="dim" id="sumSub"></span></h2>
+      <div class="wrap"><table id="tbl"></table></div>
+      <div class="dim" style="margin-top:8px">Pin force from the gate (0.1 N per count). Handle force = pin × (oar − inboard) ÷ oar. Slip and wash: degrees at catch and finish below 30% of peak. Catch timing: + = later than the reference seat (highest seat with data). Consistency: standard deviation stroke to stroke.</div>
+      <div class="chips" style="margin-top:10px"><button id="btnCsv">Download per-stroke CSV</button></div>
+    </section>
+
+    <div class="two">
+      <section class="card"><h2>Average force curves <span class="dim">handle force vs oar angle</span></h2><div class="fig"><canvas id="cvCurve" height="340"></canvas></div><div class="legend" id="lgCurve"></div></section>
+      <section class="card"><h2>Catch timing vs reference seat <span class="dim">each dot = a stroke</span></h2><div class="fig"><canvas id="cvSync" height="340"></canvas></div><div class="legend" id="lgSync"></div></section>
+    </div>
+    <div class="two">
+      <section class="card"><h2>Peak force through the selection <span class="dim">10-stroke rolling average</span></h2><div class="fig"><canvas id="cvPeak" height="280"></canvas></div></section>
+      <section class="card"><h2>One seat in detail <select id="seatSel" aria-label="Seat"></select></h2><div class="fig"><canvas id="cvSeat" height="280"></canvas></div><div class="dim">Faint lines: individual strokes in the selection (up to 60). Thick: average.</div></section>
+    </div>
+    <section class="card"><h2>Corrections applied</h2><div id="corr" class="dim"></div></section>
+  </div>
+</main>
+
+<script>
+"use strict";
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const COLORS = ["#4fc3f7", "#ffb74d", "#81c784", "#f48fb1", "#ce93d8", "#fff176", "#80cbc4", "#ff8a65"];
+const N_PER_COUNT = 0.1, HYST = 5, MIN_LEN = 30;
+let S = null, range = null, seatCol = {};
+
+// ---------- loading ----------
+$("btnOpen").onclick = () => $("file").click(); $("btnOpen2").onclick = () => $("file").click();
+$("file").onchange = e => { const f = e.target.files[0]; if (f) readFile(f); e.target.value = ""; };
+const drop = $("drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("hot"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("hot"); }));
+drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+async function readFile(f) {
+  $("loadMsg").textContent = "Reading " + f.name + "…";
+  try { const j = JSON.parse(await f.text()); if (!j.meta || !j.packets) throw new Error("not a Boat Recorder session file"); setTimeout(() => load(j), 20); }
+  catch (e) { $("loadMsg").textContent = "Couldn't open it: " + e.message; }
+}
+
+// ---------- processing ----------
+function makeCurve(points) { const p = points.slice().sort((a, b) => a[0] - b[0]), xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+  return r => { let i = 0; while (i < xs.length - 2 && r > xs[i + 1]) i++; return ys[i] + (r - xs[i]) * (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]); }; }
+function median(a) { if (!a.length) return NaN; const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
+function mean(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN; }
+function sd(a) { if (a.length < 2) return NaN; const m = mean(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1)); }
+
+function load(j) {
+  const m = j.meta, T = (m.end || (m.start + (m.lastT || 0))) - m.start;
+  const fi = (j.packetFields || []).reduce((o, k, i) => (o[k] = i, o), {});
+  const iT = fi.t_ms ?? 0, iS = fi.seat ?? 1, iF = fi.force_raw ?? 3, iA = fi.angle_raw ?? 4;
+  const oar = parseFloat(m.rig && m.rig.oar) || 372, inb = parseFloat(m.rig && m.rig.inb) || 114, hRatio = (oar - inb) / oar;
+  // names over time
+  const nameEv = (j.events || []).filter(e => e.type === "rower").sort((a, b) => a.t - b.t);
+  const nameAt = (seat, t) => { let n = m.names && m.names[seat]; for (const e of nameEv) if (e.seat === seat && e.t <= t) n = e.name; return n || ""; };
+  // split packets by seat
+  const bySeat = {};
+  for (const p of j.packets) { const s = p[iS]; (bySeat[s] = bySeat[s] || []).push(p); }
+  const seats = Object.keys(bySeat).map(Number).sort((a, b) => b - a);
+  seatCol = {}; seats.forEach((s, i) => seatCol[s] = COLORS[i % COLORS.length]);
+  const corr = [], data = {};
+  for (const s of seats) {
+    const g = (m.gates || []).find(x => x.seat === s) || {}, curve = makeCurve(g.cal && g.cal.length >= 2 ? g.cal : [[19994, -59], [8051, -19], [-9911, 17], [-20111, 61]]);
+    const P = bySeat[s].sort((a, b) => a[iT] - b[iT]), t = new Float64Array(P.length), a = new Float32Array(P.length), fr = new Float32Array(P.length);
+    for (let k = 0; k < P.length; k++) { t[k] = P[k][iT]; a[k] = curve(P[k][iA]); fr[k] = P[k][iF]; }
+    // flip check: the catch is further from square than the finish; if the extremes say otherwise, the angle is mirrored
+    const sa = Array.from(a).sort((x, y) => x - y), lo = sa[Math.floor(sa.length * .02)], hi = sa[Math.floor(sa.length * .98)];
+    const flip = Math.abs(lo) < Math.abs(hi);
+    if (flip) { for (let k = 0; k < a.length; k++) a[k] = -a[k]; corr.push(`Seat ${s}: angle mirrored (read ${lo.toFixed(0)}° to +${hi.toFixed(0)}°), flipped so the catch is negative.`); }
+    data[s] = { s, g, t, a, fr, flip, strokes: [], gapsMs: 0 };
+  }
+  // stroke detection + recovery zero
+  for (const s of seats) {
+    const d = data[s], { t, a, fr } = d, st = []; let mode = "c", ext = a[0], ei = 0, ci = -1, fi2 = -1;
+    for (let k = 1; k < a.length; k++) {
+      if (t[k] - t[k - 1] > 1000) { d.gapsMs += t[k] - t[k - 1]; mode = "c"; ext = a[k]; ei = k; ci = -1; fi2 = -1; continue; }
+      if (mode === "c") { if (a[k] < ext) { ext = a[k]; ei = k; } else if (a[k] > ext + HYST) {
+          if (ci >= 0 && fi2 > ci && a[fi2] - a[ci] >= MIN_LEN) st.push({ c: ci, f: fi2, n: ei }); // drive c..f, recovery f..n
+          ci = ei; mode = "f"; ext = a[k]; ei = k; } }
+      else { if (a[k] > ext) { ext = a[k]; ei = k; } else if (a[k] < ext - HYST) { fi2 = ei; mode = "c"; ext = a[k]; ei = k; } }
+    }
+    // zero from the middle of each recovery (oar travelling back, no load)
+    const rec = []; st.forEach(x => { const L = x.n - x.f; for (let k = x.f + Math.floor(L * .3); k < x.f + Math.floor(L * .7); k++) rec.push(fr[k]); });
+    // The oar can press lightly on the other side of the gate during the recovery, so the recovery reads a little negative.
+    // Keep the app's zero unless it is clearly too high (zeroed while something pushed in the drive direction).
+    const recMed = rec.length > 50 ? median(rec) : null, appZero = d.g.zero || 0;
+    let zero = appZero;
+    if (recMed != null && appZero - recMed > 150) { zero = Math.max(0, recMed); corr.push(`Seat ${s}: the app's force zero (${appZero} counts, ${(appZero * N_PER_COUNT).toFixed(0)} N) looks like it was taken while the oar was pushed; used ${zero.toFixed(0)} instead (from the recovery).`); }
+    d.zero = zero;
+    d.strokes = st.map(x => {
+      const ci = x.c, fi = x.f; let pk = -1e9, pa = 0, pi = ci;
+      for (let k = ci; k <= fi; k++) { const f = (fr[k] - zero) * N_PER_COUNT; if (f > pk) { pk = f; pa = a[k]; pi = k; } }
+      const thr = .3 * pk; let r = ci; while (r < fi && (fr[r] - zero) * N_PER_COUNT < thr) r++; let w = fi; while (w > ci && (fr[w] - zero) * N_PER_COUNT < thr) w--;
+      let work = 0, fsum = 0, fn = 0; const rad = (inb / 100 - .06);
+      for (let k = ci + 1; k <= fi; k++) { const f = (fr[k] - zero) * N_PER_COUNT * hRatio, da = (a[k] - a[k - 1]) * Math.PI / 180; if (da > 0) work += f * da * rad; }
+      for (let k = r; k <= w; k++) { fsum += (fr[k] - zero) * N_PER_COUNT; fn++; }
+      return { t: t[ci], catch: a[ci], fin: a[fi], len: a[fi] - a[ci], slip: a[r] - a[ci], wash: a[fi] - a[w], peak: pk, peakH: pk * hRatio, peakA: pa, avg: fn ? fsum / fn * hRatio : 0, work, ci, fi, tEnd: t[x.n], name: nameAt(s, t[ci]) };
+    });
+    d.strokes.forEach((x, k) => { const nx = d.strokes[k + 1]; x.rate = nx && nx.t - x.t < 6000 ? 60000 / (nx.t - x.t) : null; });
+  }
+  // reference seat: most strokes among the highest seats
+  const ref = seats.slice().sort((x, y) => data[y].strokes.length - data[x].strokes.length)[0];
+  const refSeat = seats.filter(s => data[s].strokes.length > .8 * data[ref].strokes.length)[0];
+  const rc = data[refSeat].strokes.map(x => x.t);
+  for (const s of seats) for (const x of data[s].strokes) {
+    let lo = 0, hi = rc.length - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (rc[mid] < x.t) lo = mid; else hi = mid; }
+    const nb = Math.abs(rc[lo] - x.t) < Math.abs(rc[hi] - x.t) ? rc[lo] : rc[hi]; x.sync = s === refSeat ? 0 : Math.abs(nb - x.t) < 600 ? x.t - nb : null;
+  }
+  // GPS
+  const gf = (j.gpsFields || []).reduce((o, k, i) => (o[k] = i, o), {}), gps = (j.gps || []).map(r => ({ t: r[gf.t_ms ?? 0], sp: r[gf.speed_ms ?? 4], acc: r[gf.acc_m ?? 3] })).filter(r => r.sp != null && r.acc < 30);
+  // pieces: GPS speed >= 2.8 m/s for 60 s or more
+  const pieces = []; let ps = null;
+  const smooth = gps.map((r, k) => ({ t: r.t, sp: mean(gps.slice(Math.max(0, k - 4), k + 5).map(q => q.sp)) }));
+  smooth.forEach((r, k) => { const on = r.sp >= 2.8; if (on && ps == null) ps = r.t; if ((!on || k === smooth.length - 1) && ps != null) { if (r.t - ps >= 60000) pieces.push([ps, r.t]); ps = null; } });
+  // drills
+  const drills = [], open = {}; (j.events || []).forEach(e => { if (e.type === "drill_start") open[e.n] = e.t; if (e.type === "drill_name") open["n" + e.n] = e.name; if (e.type === "drill_end" && open[e.n] != null) drills.push({ n: e.n, a: open[e.n], b: e.t, name: e.name || open["n" + e.n] || "Drill " + e.n }); });
+  S = { j, m, T, seats, data, refSeat, gps: smooth, pieces, drills, hRatio, oar, inb, corr, nameAt };
+  range = [0, T];
+  render();
+}
+
+// ---------- rendering ----------
+function fmtDur(ms) { const s = Math.round(ms / 1000), h = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60; return (h ? h + ":" + String(mm).padStart(2, "0") : mm) + ":" + String(s % 60).padStart(2, "0"); }
+function inRange(x) { return x.t >= range[0] && x.t < range[1]; }
+function seatName(s, t) { const n = S.nameAt(s, t == null ? range[0] : t); return n ? `${s} · ${n}` : `Seat ${s}`; }
+function render() {
+  $("drop").style.display = "none"; $("hidden").style.display = "flex"; $("hidden").style.flexDirection = "column"; $("hidden").style.gap = "14px"; $("btnOpen2").style.display = "";
+  const { m, T, seats, data } = S, d0 = new Date(m.start);
+  $("hdrSub").textContent = "Processed on this computer only · nothing is uploaded";
+  $("sessTitle").innerHTML = `${esc(m.boat || "Session")} · ${d0.toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short", year: "numeric" })} ${d0.toLocaleTimeString("en-NZ", { hour: "2-digit", minute: "2-digit" })} <span class="dim">app ${esc(m.version || "")}</span>`;
+  const refStrokes = data[S.refSeat].strokes;
+  $("overview").innerHTML = [["Duration", fmtDur(T)], ["Distance", ((m.dist || 0) / 1000).toFixed(2) + " km"], ["Strokes (ref seat)", refStrokes.length.toLocaleString()], ["Median rate", median(refStrokes.map(x => x.rate).filter(Boolean)).toFixed(1)], ["Gates", seats.length], ["Pieces found", S.pieces.length], ["Drills", S.drills.length]]
+    .map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join("");
+  // data checks
+  const notes = [];
+  seats.forEach(s => { const d = data[s], cov = 1 - d.gapsMs / T; if (cov < .9) notes.push(`<div class="note"><b>Seat ${s} (gate ${esc(d.g.ser)}): ${(cov * 100).toFixed(0)}% of the session recorded.</b> ${((d.gapsMs) / 60000).toFixed(0)} min missing in dropouts. Gaps are left out of every number below.</div>`); });
+  const errs = (S.j.events || []).filter(e => e.type === "error").length, disc = (S.j.events || []).filter(e => e.type === "disconnect").length;
+  if (disc) notes.push(`<div class="note">${disc} gate disconnects and ${errs} logged errors during the session (Bluetooth reconnects).</div>`);
+  if (!notes.length) notes.push('<div class="note">All gates recorded the whole session.</div>');
+  $("notes").innerHTML = notes.join("");
+  $("corr").innerHTML = (S.corr.length ? S.corr.map(c => "• " + esc(c)).join("<br>") : "None needed.") + `<br>• Handle force uses oar ${S.oar} cm, inboard ${S.inb} cm (ratio ${S.hRatio.toFixed(3)}).<br>• Reference seat for catch timing: seat ${S.refSeat}.`;
+  // ranges
+  const R = [["Whole session", 0, T], ...S.pieces.map((p, i) => [`Piece ${i + 1} · ${fmtDur(p[0])}–${fmtDur(p[1])}`, p[0], p[1]]), ...S.drills.map(dr => [`Drill ${dr.n}: ${dr.name}`, dr.a, dr.b])];
+  $("ranges").innerHTML = R.map((r, i) => `<button data-r="${i}" class="${r[1] === range[0] && r[2] === range[1] ? "on" : ""}">${esc(r[0])}</button>`).join("");
+  $("ranges").onclick = e => { const b = e.target.closest("[data-r]"); if (!b) return; const r = R[+b.dataset.r]; range = [r[1], r[2]]; render(); };
+  $("seatSel").innerHTML = seats.map(s => `<option value="${s}">${esc(seatName(s))}</option>`).join("");
+  $("seatSel").onchange = () => drawSeat(+$("seatSel").value);
+  renderTable(); drawTimeline(); drawCurves(); drawSync(); drawPeak(); drawSeat(+$("seatSel").value);
+}
+function stat(arr, f, dp = 0) { const v = arr.map(f).filter(x => x != null && isFinite(x)); return v.length ? mean(v).toFixed(dp) : "–"; }
+function renderTable() {
+  const rows = S.seats.map(s => { const X = S.data[s].strokes.filter(inRange); return { s, X }; });
+  const n = rows.reduce((a, r) => a + r.X.length, 0);
+  $("rangeTxt").textContent = `Selected ${fmtDur(range[0])} to ${fmtDur(range[1])}`;
+  $("sumSub").textContent = `${fmtDur(range[1] - range[0])} selected · ${n} seat-strokes`;
+  const syncs = rows.map(r => mean(r.X.map(x => x.sync).filter(v => v != null)));
+  const worst = syncs.map((v, i) => [Math.abs(v || 0), i]).sort((a, b) => b[0] - a[0])[0];
+  $("tbl").innerHTML = `<tr><th>Seat</th><th>Strokes</th><th>Catch °</th><th>Finish °</th><th>Length °</th><th>Slip °</th><th>Wash °</th><th>Eff. length °</th><th>Peak handle N</th><th>Avg handle N</th><th>Peak at °</th><th>Work J</th><th>Catch timing ms</th><th>Timing consistency ms</th><th>Length consistency °</th></tr>` +
+    rows.map((r, i) => { const X = r.X; if (!X.length) return `<tr><td><span style="color:${seatCol[r.s]}">■</span> ${esc(seatName(r.s))}</td><td>0</td><td colspan="13" class="dim" style="text-align:left">no data in this selection</td></tr>`;
+      const sy = X.map(x => x.sync).filter(v => v != null);
+      return `<tr><td><span style="color:${seatCol[r.s]}">■</span> ${esc(seatName(r.s))}${S.data[r.s].flip ? " <span class='dim'>(flipped)</span>" : ""}</td><td>${X.length}</td><td>${stat(X, x => x.catch)}</td><td>+${stat(X, x => x.fin)}</td><td>${stat(X, x => x.len)}</td><td>${stat(X, x => x.slip)}</td><td>${stat(X, x => x.wash)}</td><td>${stat(X, x => x.len - x.slip - x.wash)}</td><td>${stat(X, x => x.peakH)}</td><td>${stat(X, x => x.avg)}</td><td>${stat(X, x => x.peakA)}</td><td>${stat(X, x => x.work)}</td>
+      <td class="${worst && worst[1] === i && worst[0] > 40 ? "warn" : ""}">${r.s === S.refSeat ? "ref" : sy.length ? (mean(sy) > 0 ? "+" : "") + mean(sy).toFixed(0) : "–"}</td><td>${r.s === S.refSeat ? "–" : sd(sy).toFixed(0)}</td><td>${sd(X.map(x => x.len)).toFixed(1)}</td></tr>`; }).join("");
+}
+function canvas(id) { const c = $(id), dpr = devicePixelRatio || 1, W = c.clientWidth, H = +c.getAttribute("height"); c.width = W * dpr; c.height = H * dpr; c.style.height = H + "px"; const x = c.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.font = "12px system-ui,sans-serif"; return { x, W, H }; }
+function axisY(x, L, R, Y, ticks, fmt) { x.strokeStyle = "#24405f"; x.fillStyle = "#9fb2c5"; x.lineWidth = 1; ticks.forEach(v => { const y = Y(v); x.beginPath(); x.moveTo(L, y); x.lineTo(R, y); x.stroke(); x.fillText(fmt ? fmt(v) : v, 4, y + 4); }); }
+function drawTimeline() {
+  const { x, W, H } = canvas("cvTime"), L = 44, Rr = W - 10, top = 10, chartH = H - 30 - S.seats.length * 10, T = S.T, X = t => L + (t / T) * (Rr - L);
+  const Ys = v => top + chartH - (v / 6) * chartH;
+  S.drills.forEach(d => { x.fillStyle = "rgba(255,183,77,.18)"; x.fillRect(X(d.a), top, X(d.b) - X(d.a), chartH); });
+  x.fillStyle = "rgba(79,195,247,.10)"; x.fillRect(X(range[0]), top, X(range[1]) - X(range[0]), chartH);
+  axisY(x, L, Rr, Ys, [0, 2, 4, 6], v => v + " m/s");
+  x.strokeStyle = "#4fc3f7"; x.lineWidth = 1.5; x.beginPath(); S.gps.forEach((g, k) => { const px = X(g.t), py = Ys(Math.min(6, g.sp)); k ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke();
+  x.fillStyle = "#ffb74d"; S.data[S.refSeat].strokes.forEach(s => { if (s.rate) { x.fillRect(X(s.t), Ys(s.rate / 8) - 1, 2, 2); } });
+  S.seats.forEach((s, i) => { const d = S.data[s], y = top + chartH + 10 + i * 10; x.fillStyle = "#3b1a1d"; x.fillRect(L, y, Rr - L, 6); x.fillStyle = seatCol[s];
+    let a = d.t[0]; for (let k = 1; k <= d.t.length; k++) { if (k === d.t.length || d.t[k] - d.t[k - 1] > 1000) { x.fillRect(X(a), y, Math.max(1, X(d.t[k - 1]) - X(a)), 6); if (k < d.t.length) a = d.t[k]; } }
+    x.fillStyle = "#9fb2c5"; x.fillText(s, 26, y + 7); });
+  x.fillStyle = "#9fb2c5"; for (let m = 0; m <= T / 60000; m += 10) x.fillText(m + "′", X(m * 60000) - 6, H - 2);
+  x.fillStyle = "#ffb74d"; x.fillText("rate ÷ 8", Rr - 54, top + 12);
+}
+function curveOf(X, d) { // average handle force in 2° angle bins over the drives
+  const bins = {}; X.forEach(st => { for (let k = st.ci; k <= st.fi; k++) { const b = Math.round(d.a[k] / 2) * 2; (bins[b] = bins[b] || []).push((d.fr[k] - d.zero) * N_PER_COUNT * S.hRatio); } });
+  return Object.keys(bins).map(Number).sort((p, q) => p - q).filter(b => bins[b].length >= Math.max(3, X.length * .3)).map(b => [b, mean(bins[b])]);
+}
+function drawCurves() {
+  const { x, W, H } = canvas("cvCurve"), L = 44, Rr = W - 10, B = H - 22, X = a => L + (a + 70) / 120 * (Rr - L);
+  const cs = S.seats.map(s => ({ s, c: curveOf(S.data[s].strokes.filter(inRange), S.data[s]) }));
+  const fM = Math.max(200, ...cs.flatMap(o => o.c.map(p => p[1]))) * 1.1, Y = f => B - (Math.max(0, f) / fM) * (B - 10);
+  axisY(x, L, Rr, Y, [0, 100, 200, 300, 400, 500, 600].filter(v => v < fM), v => v + " N");
+  [-60, -40, -20, 0, 20, 40].forEach(v => { x.fillStyle = "#9fb2c5"; x.fillText((v > 0 ? "+" : "") + v + "°", X(v) - 10, H - 4); });
+  cs.forEach(o => { if (!o.c.length) return; x.strokeStyle = seatCol[o.s]; x.lineWidth = 2.5; x.beginPath(); o.c.forEach((p, k) => k ? x.lineTo(X(p[0]), Y(p[1])) : x.moveTo(X(p[0]), Y(p[1]))); x.stroke(); });
+  $("lgCurve").innerHTML = S.seats.map(s => `<span><i style="background:${seatCol[s]}"></i>${esc(seatName(s))}</span>`).join("");
+}
+function drawSync() {
+  const { x, W, H } = canvas("cvSync"), L = 54, Rr = W - 10, B = H - 22, lim = 400, Y = v => 10 + (B - 10) / 2 - (v / lim) * (B - 10) / 2, X = t => L + (t - range[0]) / (range[1] - range[0]) * (Rr - L);
+  axisY(x, L, Rr, Y, [-400, -200, 0, 200, 400], v => (v > 0 ? "+" : "") + v + " ms");
+  S.seats.forEach(s => { if (s === S.refSeat) return; x.fillStyle = seatCol[s]; S.data[s].strokes.filter(inRange).forEach(st => { if (st.sync != null) x.fillRect(X(st.t) - 1, Y(Math.max(-lim, Math.min(lim, st.sync))) - 1, 3, 3); }); });
+  x.fillStyle = "#9fb2c5"; x.fillText("later ↑", Rr - 50, 22); x.fillText("earlier ↓", Rr - 58, B - 4);
+  $("lgSync").innerHTML = S.seats.filter(s => s !== S.refSeat).map(s => `<span><i style="background:${seatCol[s]}"></i>${esc(seatName(s))}</span>`).join("") + `<span class="dim">vs seat ${S.refSeat}</span>`;
+}
+function drawPeak() {
+  const { x, W, H } = canvas("cvPeak"), L = 44, Rr = W - 10, B = H - 22, X = t => L + (t - range[0]) / (range[1] - range[0]) * (Rr - L);
+  const series = S.seats.map(s => { const X0 = S.data[s].strokes.filter(inRange); return { s, p: X0.map((st, k) => [st.t, mean(X0.slice(Math.max(0, k - 9), k + 1).map(q => q.peakH))]) }; });
+  const fM = Math.max(200, ...series.flatMap(o => o.p.map(p => p[1]))) * 1.1, Y = f => B - f / fM * (B - 10);
+  axisY(x, L, Rr, Y, [0, 100, 200, 300, 400, 500, 600].filter(v => v < fM), v => v + " N");
+  series.forEach(o => { x.strokeStyle = seatCol[o.s]; x.lineWidth = 2; x.beginPath(); let prev = null; o.p.forEach(p => { if (prev && p[0] - prev > 15000) x.moveTo(X(p[0]), Y(p[1])); else if (!prev) x.moveTo(X(p[0]), Y(p[1])); else x.lineTo(X(p[0]), Y(p[1])); prev = p[0]; }); x.stroke(); });
+}
+function drawSeat(s) {
+  const { x, W, H } = canvas("cvSeat"), L = 44, Rr = W - 10, B = H - 22, d = S.data[s], Xs = d.strokes.filter(inRange), Xa = a => L + (a + 70) / 120 * (Rr - L);
+  const c = curveOf(Xs, d), sample = Xs.filter((_, k) => k % Math.max(1, Math.ceil(Xs.length / 60)) === 0);
+  const fM = Math.max(200, ...Xs.map(st => st.peakH)) * 1.05, Y = f => B - Math.max(0, f) / fM * (B - 10);
+  axisY(x, L, Rr, Y, [0, 100, 200, 300, 400, 500, 600, 700].filter(v => v < fM), v => v + " N");
+  x.globalAlpha = .15; x.strokeStyle = seatCol[s]; x.lineWidth = 1;
+  sample.forEach(st => { x.beginPath(); for (let k = st.ci; k <= st.fi; k++) { const f = (d.fr[k] - d.zero) * N_PER_COUNT * S.hRatio; k === st.ci ? x.moveTo(Xa(d.a[k]), Y(f)) : x.lineTo(Xa(d.a[k]), Y(f)); } x.stroke(); });
+  x.globalAlpha = 1; x.lineWidth = 3.5; x.beginPath(); c.forEach((p, k) => k ? x.lineTo(Xa(p[0]), Y(p[1])) : x.moveTo(Xa(p[0]), Y(p[1]))); x.stroke();
+  [-60, -40, -20, 0, 20, 40].forEach(v => { x.fillStyle = "#9fb2c5"; x.fillText((v > 0 ? "+" : "") + v + "°", Xa(v) - 10, H - 4); });
+}
+$("btnCsv").onclick = () => {
+  const head = "seat,rower,time_s,catch_deg,finish_deg,length_deg,slip_deg,wash_deg,peak_pin_N,peak_handle_N,avg_handle_N,peak_angle_deg,work_J,rate_spm,catch_timing_ms";
+  const rows = []; S.seats.forEach(s => S.data[s].strokes.filter(inRange).forEach(st => rows.push([s, '"' + (st.name || "").replace(/"/g, "'") + '"', (st.t / 1000).toFixed(2), st.catch.toFixed(1), st.fin.toFixed(1), st.len.toFixed(1), st.slip.toFixed(1), st.wash.toFixed(1), st.peak.toFixed(0), st.peakH.toFixed(0), st.avg.toFixed(0), st.peakA.toFixed(1), st.work.toFixed(0), st.rate ? st.rate.toFixed(1) : "", st.sync == null ? "" : st.sync.toFixed(0)].join(","))));
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([head + "\n" + rows.join("\n")], { type: "text/csv" })); a.download = `strokes-${(S.m.boat || "session").replace(/\W+/g, "")}-${new Date(S.m.start).toISOString().slice(0, 10)}.csv`; a.click();
+};
+window.addEventListener("resize", () => { if (S) { clearTimeout(window._rz); window._rz = setTimeout(render, 200); } });
+window.__load = load;
+}
+</script>
+</body>
+</html>
