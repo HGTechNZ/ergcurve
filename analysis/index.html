@@ -177,9 +177,13 @@ function load(j) {
   const pieces = []; let ps = null;
   const smooth = gps.map((r, k) => ({ t: r.t, sp: mean(gps.slice(Math.max(0, k - 4), k + 5).map(q => q.sp)) }));
   smooth.forEach((r, k) => { const on = r.sp >= 2.8; if (on && ps == null) ps = r.t; if ((!on || k === smooth.length - 1) && ps != null) { if (r.t - ps >= 60000) pieces.push([ps, r.t]); ps = null; } });
+  // starts and bursts: short hard efforts (5 s smoothed speed >= 4 m/s for 8 s+, peaking at 4.6 m/s or more)
+  const bursts = []; let bs = null, bmax = 0;
+  smooth.forEach((r, k) => { const on = r.sp >= 4; if (on) { if (bs == null) { bs = r.t; bmax = 0; } bmax = Math.max(bmax, r.sp); }
+    if ((!on || k === smooth.length - 1) && bs != null) { if (r.t - bs >= 8000 && r.t - bs < 120000 && bmax >= 4.6) bursts.push([bs - 5000, r.t + 3000, bmax]); bs = null; } });
   // drills
   const drills = [], open = {}; (j.events || []).forEach(e => { if (e.type === "drill_start") open[e.n] = e.t; if (e.type === "drill_name") open["n" + e.n] = e.name; if (e.type === "drill_end" && open[e.n] != null) drills.push({ n: e.n, a: open[e.n], b: e.t, name: e.name || open["n" + e.n] || "Drill " + e.n }); });
-  S = { j, m, T, seats, data, refSeat, gps: smooth, pieces, drills, hRatio, oar, inb, corr, nameAt };
+  S = { j, m, T, seats, data, refSeat, gps: smooth, pieces, bursts, drills, hRatio, oar, inb, corr, nameAt };
   range = [0, T];
   render();
 }
@@ -194,7 +198,7 @@ function render() {
   $("hdrSub").textContent = "Processed on this computer only · nothing is uploaded";
   $("sessTitle").innerHTML = `${esc(m.boat || "Session")} · ${d0.toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short", year: "numeric" })} ${d0.toLocaleTimeString("en-NZ", { hour: "2-digit", minute: "2-digit" })} <span class="dim">app ${esc(m.version || "")}</span>`;
   const refStrokes = data[S.refSeat].strokes;
-  $("overview").innerHTML = [["Duration", fmtDur(T)], ["Distance", ((m.dist || 0) / 1000).toFixed(2) + " km"], ["Strokes (ref seat)", refStrokes.length.toLocaleString()], ["Median rate", median(refStrokes.map(x => x.rate).filter(Boolean)).toFixed(1)], ["Gates", seats.length], ["Pieces found", S.pieces.length], ["Drills", S.drills.length]]
+  $("overview").innerHTML = [["Duration", fmtDur(T)], ["Distance", ((m.dist || 0) / 1000).toFixed(2) + " km"], ["Strokes (ref seat)", refStrokes.length.toLocaleString()], ["Median rate", median(refStrokes.map(x => x.rate).filter(Boolean)).toFixed(1)], ["Gates", seats.length], ["Pieces found", S.pieces.length], ["Starts/bursts", S.bursts.length], ["Drills", S.drills.length]]
     .map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join("");
   // data checks
   const notes = [];
@@ -205,7 +209,7 @@ function render() {
   $("notes").innerHTML = notes.join("");
   $("corr").innerHTML = (S.corr.length ? S.corr.map(c => "• " + esc(c)).join("<br>") : "None needed.") + `<br>• Handle force uses oar ${S.oar} cm, inboard ${S.inb} cm (ratio ${S.hRatio.toFixed(3)}).<br>• Reference seat for catch timing: seat ${S.refSeat}.`;
   // ranges
-  const R = [["Whole session", 0, T], ...S.pieces.map((p, i) => [`Piece ${i + 1} · ${fmtDur(p[0])}–${fmtDur(p[1])}`, p[0], p[1]]), ...S.drills.map(dr => [`Drill ${dr.n}: ${dr.name}`, dr.a, dr.b])];
+  const R = [["Whole session", 0, T], ...S.pieces.map((p, i) => [`Piece ${i + 1} · ${fmtDur(p[0])}–${fmtDur(p[1])}`, p[0], p[1]]), ...S.bursts.map((p, i) => [`Start/burst ${i + 1} · ${fmtDur(p[0])} · top ${p[2].toFixed(1)} m/s`, p[0], p[1]]), ...S.drills.map(dr => [`Drill ${dr.n}: ${dr.name}`, dr.a, dr.b])];
   $("ranges").innerHTML = R.map((r, i) => `<button data-r="${i}" class="${r[1] === range[0] && r[2] === range[1] ? "on" : ""}">${esc(r[0])}</button>`).join("");
   $("ranges").onclick = e => { const b = e.target.closest("[data-r]"); if (!b) return; const r = R[+b.dataset.r]; range = [r[1], r[2]]; render(); };
   $("seatSel").innerHTML = seats.map(s => `<option value="${s}">${esc(seatName(s))}</option>`).join("");
@@ -244,9 +248,13 @@ function drawTimeline() {
   x.fillStyle = "#9fb2c5"; for (let m = 0; m <= T / 60000; m += 10) x.fillText(m + "′", X(m * 60000) - 6, H - 2);
   x.fillStyle = "#ffb74d"; x.fillText("rate ÷ 8", Rr - 54, top + 12);
 }
-function curveOf(X, d) { // average handle force in 2° angle bins over the drives
-  const bins = {}; X.forEach(st => { for (let k = st.ci; k <= st.fi; k++) { const b = Math.round(d.a[k] / 2) * 2; (bins[b] = bins[b] || []).push((d.fr[k] - d.zero) * N_PER_COUNT * S.hRatio); } });
-  return Object.keys(bins).map(Number).sort((p, q) => p - q).filter(b => bins[b].length >= Math.max(3, X.length * .3)).map(b => [b, mean(bins[b])]);
+function curveOf(X, d) { // per stroke: interpolate handle force onto a 2° grid, then average bins that at least half the strokes reach
+  const sums = {}, counts = {};
+  X.forEach(st => { const pts = []; for (let k = st.ci; k <= st.fi; k++) pts.push([d.a[k], (d.fr[k] - d.zero) * N_PER_COUNT * S.hRatio]);
+    pts.sort((p, q) => p[0] - q[0]); if (pts.length < 4) return;
+    for (let g = Math.ceil(pts[0][0] / 2) * 2; g <= pts[pts.length - 1][0]; g += 2) { let i = 0; while (i < pts.length - 2 && pts[i + 1][0] < g) i++;
+      const [a0, f0] = pts[i], [a1, f1] = pts[i + 1], f = a1 > a0 ? f0 + (f1 - f0) * (g - a0) / (a1 - a0) : f0; sums[g] = (sums[g] || 0) + f; counts[g] = (counts[g] || 0) + 1; } });
+  return Object.keys(sums).map(Number).sort((p, q) => p - q).filter(g => counts[g] >= X.length * .5).map(g => [g, sums[g] / counts[g]]);
 }
 function drawCurves() {
   const { x, W, H } = canvas("cvCurve"), L = 44, Rr = W - 10, B = H - 22, X = a => L + (a + 70) / 120 * (Rr - L);
