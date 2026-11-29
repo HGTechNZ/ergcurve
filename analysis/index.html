@@ -86,11 +86,7 @@ td.warn { color:var(--drill); font-weight:700; }
 
     <div class="two">
       <section class="card"><h2>Average force curves <span class="dim">handle force vs oar angle</span></h2><div class="fig"><canvas id="cvCurve" height="340"></canvas></div><div class="legend" id="lgCurve"></div></section>
-      <section class="card"><h2>Catch timing vs reference seat <span class="dim">each dot = a stroke</span></h2><div class="fig"><canvas id="cvSync" height="340"></canvas></div><div class="legend" id="lgSync"></div></section>
-    </div>
-    <div class="two">
-      <section class="card"><h2>Peak force through the selection <span class="dim">10-stroke rolling average</span></h2><div class="fig"><canvas id="cvPeak" height="280"></canvas></div></section>
-      <section class="card"><h2>One seat in detail <select id="seatSel" aria-label="Seat"></select></h2><div class="fig"><canvas id="cvSeat" height="280"></canvas></div><div class="dim">Faint lines: individual strokes in the selection (up to 60). Thick: average.</div></section>
+      <section class="card"><h2>One seat in detail <select id="seatSel" aria-label="Seat"></select></h2><div class="fig"><canvas id="cvSeat" height="340"></canvas></div><div class="dim">Faint lines: individual strokes in the selection (up to 60). Thick: the average stroke.</div></section>
     </div>
     <section class="card"><h2>Corrections applied</h2><div id="corr" class="dim"></div></section>
   </div>
@@ -178,6 +174,9 @@ function load(j) {
     });
     d.strokes.forEach((x, k) => { const nx = d.strokes[k + 1]; x.rate = nx && nx.t - x.t < 6000 ? 60000 / (nx.t - x.t) : null; x.power = x.rate ? x.work * x.rate / 60 : null; }); // watts = work per stroke × strokes per second
   }
+  // a gate whose peak force is far below the rest of the crew (or whose zero jumped) is flagged unreliable
+  const pk = seats.map(s => median(data[s].strokes.map(x => x.peakH))), crewPk = median(pk.filter(isFinite));
+  seats.forEach((s, i) => { if (pk[i] < .6 * crewPk && !data[s].suspect) { data[s].suspect = true; corr.push(`Seat ${s}: force much lower than the crew all session (${pk[i].toFixed(0)} N vs ${crewPk.toFixed(0)} N), so its force is treated as unreliable.`); } });
   // reference seat: most strokes among the highest seats
   const ref = seats.slice().sort((x, y) => data[y].strokes.length - data[x].strokes.length)[0];
   const refSeat = seats.filter(s => data[s].strokes.length > .8 * data[ref].strokes.length)[0];
@@ -206,7 +205,8 @@ function load(j) {
 // ---------- rendering ----------
 function fmtDur(ms) { const s = Math.round(ms / 1000), h = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60; return (h ? h + ":" + String(mm).padStart(2, "0") : mm) + ":" + String(s % 60).padStart(2, "0"); }
 function inRange(x) { return x.t >= range[0] && x.t < range[1]; }
-function seatName(s, t) { const n = S.nameAt(s, t == null ? range[0] : t); return n ? `${s} · ${n}` : `Seat ${s}`; }
+const BAD = "❗"; // shown next to every seat whose gate force is unreliable
+function seatName(s, t) { const n = S.nameAt(s, t == null ? range[0] : t), bad = S.data[s] && S.data[s].suspect ? " " + BAD : ""; return (n ? `${s} · ${n}` : `Seat ${s}`) + bad; }
 function render() {
   $("drop").style.display = "none"; $("hidden").style.display = "flex"; $("hidden").style.flexDirection = "column"; $("hidden").style.gap = "14px"; $("btnOpen2").style.display = "";
   const { m, T, seats, data } = S, d0 = new Date(m.start);
@@ -220,6 +220,7 @@ function render() {
   seats.forEach(s => { const d = data[s], cov = 1 - d.gapsMs / T; if (cov < .9) notes.push(`<div class="note"><b>Seat ${s} (gate ${esc(d.g.ser)}): ${(cov * 100).toFixed(0)}% of the session recorded.</b> ${((d.gapsMs) / 60000).toFixed(0)} min missing in dropouts. Gaps are left out of every number below.</div>`); });
   const errs = (S.j.events || []).filter(e => e.type === "error").length, disc = (S.j.events || []).filter(e => e.type === "disconnect").length;
   if (disc) notes.push(`<div class="note">${disc} gate disconnects and ${errs} logged errors during the session (Bluetooth reconnects).</div>`);
+  seats.filter(s => data[s].suspect).forEach(s => notes.push(`<div class="note" style="border:1px solid #ef5350"><b style="color:#ef5350">${BAD} Seat ${s} (gate ${esc(data[s].g.ser)}): force unreliable.</b> Looks like a gate fault. Its force, power, slip and wash are not to be trusted; angles, timing and rate are fine. Marked ${BAD} everywhere.</div>`));
   if (!notes.length) notes.push('<div class="note">All gates recorded the whole session.</div>');
   $("notes").innerHTML = notes.join("");
   $("corr").innerHTML = (S.corr.length ? S.corr.map(c => "• " + esc(c)).join("<br>") : "None needed.") + `<br>• Handle force uses oar ${S.oar} cm, inboard ${S.inb} cm (ratio ${S.hRatio.toFixed(3)}).<br>• Reference seat for catch timing: seat ${S.refSeat}.`;
@@ -229,7 +230,7 @@ function render() {
   $("ranges").onclick = e => { const b = e.target.closest("[data-r]"); if (!b) return; const r = R[+b.dataset.r]; range = [r[1], r[2]]; render(); };
   $("seatSel").innerHTML = seats.map(s => `<option value="${s}">${esc(seatName(s))}</option>`).join("");
   $("seatSel").onchange = () => drawSeat(+$("seatSel").value);
-  renderTable(); renderBoat(); renderCoach(); drawTimeline(); drawCurves(); drawSync(); drawPeak(); drawSeat(+$("seatSel").value);
+  renderTable(); renderBoat(); renderCoach(); drawTimeline(); drawCurves(); drawSeat(+$("seatSel").value);
   $("btnLib").style.display = "";
   if (!$("saveDirBtn")) { const b = document.createElement("button"); b.id = "saveDirBtn"; b.onclick = saveToFolder; $("sessTitle").after(b); }
   $("saveDirBtn").style.display = curFile || !libSupported ? "none" : ""; $("saveDirBtn").textContent = "Save to session folder";
@@ -267,6 +268,7 @@ function renderBoat() {
       const [bx, by] = polar(cx, py, 120, 0, top); h += `<line x1="${cx}" y1="${py}" x2="${bx}" y2="${by}" stroke="#4d6d90" stroke-width="3" stroke-dasharray="6 6"/>`;
     }
     h += `<circle cx="${cx}" cy="${py}" r="5" fill="#eef3f8"/>`;
+    if (d && d.suspect) h += `<circle cx="${cx + 18}" cy="${mid - 18}" r="10" fill="#ef5350"/><text x="${cx + 18}" y="${mid - 13}" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">!</text>`;
     const nm = S.nameAt(n, range[0]); if (nm) h += `<text x="${cx}" y="${mid + (top ? 40 : -26)}" text-anchor="middle" font-size="12" fill="#9fb2c5">${esc(nm)}</text>`;
     h += `</g>`;
   }
@@ -319,7 +321,7 @@ function renderCoach() {
     if (!badGate && r.peak >= 1.1 * crew.peak) good.push(`strongest peak (${r.peak.toFixed(0)} N)`);
     pts.sort((a, b) => b[0] - a[0]);
     const warn = badGate ? `<div class="note" style="margin-top:6px"><b>Force looks unreliable on this gate</b> (${r.peak.toFixed(0)} N vs crew ${crew.peak.toFixed(0)} N). ${S.data[r.s].suspect ? " Its zero also shifted during the session, which points at the gate (e.g. a cracked gauge ribbon)." : ""} Force, slip and wash are skipped for this seat; angles and timing are still fine.</div>` : "";
-    return `<div style="background:#10243b;border-radius:12px;padding:12px;border-top:4px solid ${seatCol[r.s]}"><b style="font-size:16px">Seat ${r.s}${r.name ? " · " + esc(r.name) : ""}</b> <span class="dim">${r.n} strokes</span>
+    return `<div style="background:#10243b;border-radius:12px;padding:12px;border-top:4px solid ${seatCol[r.s]}"><b style="font-size:16px">Seat ${r.s}${r.name ? " · " + esc(r.name) : ""}${S.data[r.s].suspect ? ` <span style="color:#ef5350">${BAD}</span>` : ""}</b> <span class="dim">${r.n} strokes</span>
       <ul style="margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:5px">${pts.slice(0, 3).map(p => `<li>${p[1]}</li>`).join("") || '<li>Nothing stands out against the crew in this piece.</li>'}</ul>
       ${good.length ? `<div class="dim" style="margin-top:6px">Good: ${esc(good.join(", "))}.</div>` : ""}${warn}</div>`;
   }).join("");
@@ -335,7 +337,7 @@ function renderTable() {
   $("tbl").innerHTML = `<tr><th>Seat</th><th>Strokes</th><th>Catch °</th><th>Finish °</th><th>Length °</th><th>Slip °</th><th>Wash °</th><th>Eff. length °</th><th>Peak handle N</th><th>Avg handle N</th><th>Peak at °</th><th>Work J</th><th>Power W</th><th>Catch timing ms</th><th>Timing consistency ms</th><th>Length consistency °</th></tr>` +
     rows.map((r, i) => { const X = r.X; if (!X.length) return `<tr><td><span style="color:${seatCol[r.s]}">■</span> ${esc(seatName(r.s))}</td><td>0</td><td colspan="14" class="dim" style="text-align:left">no data in this selection</td></tr>`;
       const sy = X.map(x => x.sync).filter(v => v != null);
-      return `<tr><td><span style="color:${seatCol[r.s]}">■</span> ${esc(seatName(r.s))}${S.data[r.s].flip ? " <span class='dim'>(flipped)</span>" : ""}</td><td>${X.length}</td><td>${stat(X, x => x.catch)}</td><td>+${stat(X, x => x.fin)}</td><td>${stat(X, x => x.len)}</td><td>${stat(X, x => x.slip)}</td><td>${stat(X, x => x.wash)}</td><td>${stat(X, x => x.len - x.slip - x.wash)}</td><td>${stat(X, x => x.peakH)}</td><td>${stat(X, x => x.avg)}</td><td>${stat(X, x => x.peakA)}</td><td>${stat(X, x => x.work)}</td><td>${stat(X, x => x.power)}</td>
+      return `<tr${S.data[r.s].suspect ? ' style="background:rgba(239,83,80,.12)" title="Gate force unreliable: force, power, slip and wash not to be trusted"' : ""}><td><span style="color:${seatCol[r.s]}">■</span> ${esc(seatName(r.s))}${S.data[r.s].flip ? " <span class='dim'>(flipped)</span>" : ""}</td><td>${X.length}</td><td>${stat(X, x => x.catch)}</td><td>+${stat(X, x => x.fin)}</td><td>${stat(X, x => x.len)}</td><td>${stat(X, x => x.slip)}</td><td>${stat(X, x => x.wash)}</td><td>${stat(X, x => x.len - x.slip - x.wash)}</td><td>${stat(X, x => x.peakH)}</td><td>${stat(X, x => x.avg)}</td><td>${stat(X, x => x.peakA)}</td><td>${stat(X, x => x.work)}</td><td>${stat(X, x => x.power)}</td>
       <td class="${worst && worst[1] === i && worst[0] > 40 ? "warn" : ""}">${r.s === S.refSeat ? "ref" : sy.length ? (mean(sy) > 0 ? "+" : "") + mean(sy).toFixed(0) : "–"}</td><td>${r.s === S.refSeat ? "–" : sd(sy).toFixed(0)}</td><td>${sd(X.map(x => x.len)).toFixed(1)}</td></tr>`; }).join("");
 }
 function canvas(id) { const c = $(id), dpr = devicePixelRatio || 1, W = c.clientWidth;
@@ -356,13 +358,14 @@ function drawTimeline() {
   x.fillStyle = "#9fb2c5"; for (let m = 0; m <= T / 60000; m += 10) x.fillText(m + "′", X(m * 60000) - 6, H - 2);
   x.fillStyle = "#ffb74d"; x.fillText("rate ÷ 8", Rr - 54, top + 12);
 }
-function curveOf(X, d) { // per stroke: interpolate handle force onto a 2° grid, then average bins that at least half the strokes reach
-  const sums = {}, counts = {};
-  X.forEach(st => { const pts = []; for (let k = st.ci; k <= st.fi; k++) pts.push([d.a[k], (d.fr[k] - d.zero) * N_PER_COUNT * S.hRatio]);
-    pts.sort((p, q) => p[0] - q[0]); if (pts.length < 4) return;
-    for (let g = Math.ceil(pts[0][0] / 2) * 2; g <= pts[pts.length - 1][0]; g += 2) { let i = 0; while (i < pts.length - 2 && pts[i + 1][0] < g) i++;
-      const [a0, f0] = pts[i], [a1, f1] = pts[i + 1], f = a1 > a0 ? f0 + (f1 - f0) * (g - a0) / (a1 - a0) : f0; sums[g] = (sums[g] || 0) + f; counts[g] = (counts[g] || 0) + 1; } });
-  return Object.keys(sums).map(Number).sort((p, q) => p - q).filter(g => counts[g] >= X.length * .5).map(g => [g, sums[g] / counts[g]]);
+function curveOf(X, d) { // align every drive from catch (0%) to finish (100%), average force and angle at each step, then smooth lightly
+  const K = 40, fa = new Array(K + 1).fill(0), aa = new Array(K + 1).fill(0); let n = 0;
+  X.forEach(st => { const L = st.fi - st.ci; if (L < 4) return; n++;
+    for (let i = 0; i <= K; i++) { const pos = st.ci + L * i / K, k = Math.floor(pos), fr = pos - k, k2 = Math.min(st.fi, k + 1);
+      fa[i] += ((d.fr[k] + (d.fr[k2] - d.fr[k]) * fr) - d.zero) * N_PER_COUNT * S.hRatio; aa[i] += d.a[k] + (d.a[k2] - d.a[k]) * fr; } });
+  if (!n) return [];
+  const raw = fa.map((f, i) => [aa[i] / n, f / n]);
+  return raw.map((p, i) => { const w = raw.slice(Math.max(0, i - 1), i + 2); return [p[0], w.reduce((t, q) => t + q[1], 0) / w.length]; });
 }
 function drawCurves() {
   const { x, W, H } = canvas("cvCurve"), L = 44, Rr = W - 10, B = H - 22, X = a => L + (a + 70) / 120 * (Rr - L);
