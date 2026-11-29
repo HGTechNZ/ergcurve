@@ -153,15 +153,26 @@ label.f { display:flex; flex-direction:column; gap:4px; font-size:12px; font-wei
       <div class="dim" id="calHint">Fit the pin tool, turn the gate to the peg, hold still, then tap Capture.</div>
     </div>
     <div id="pegs"></div>
-    <div class="card row"><span style="flex:1">Force zero <span class="dim">· hands off the gate</span></span><b class="num" id="fNow" style="font-size:24px">--</b><button id="btnZero" style="min-height:40px">Zero</button></div>
     <div class="dim" id="calMsg"></div>
   </div>
-  <div class="foot"><div class="row"><button class="pri big" id="btnCap" style="flex:2">Capture</button><button class="big" data-go="ready" style="flex:1">Next</button></div></div>
+  <div class="foot"><div class="row"><button class="pri big" id="btnCap" style="flex:2">Capture</button><button class="big" data-go="zero" style="flex:1">Next</button></div></div>
+</section>
+
+<!-- ZERO FORCES -->
+<section class="scr" id="s-zero">
+  <div class="top"><button class="back" data-go="cal" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Zero forces</h1></div>
+  <div class="steps" data-step="3"></div>
+  <div class="body">
+    <div class="card dim">Hands off every oar, oars resting still in the gates (as they'll sit at the start), then tap <b>Zero all forces</b>. Each gate should then read about 0 N.</div>
+    <div class="card" style="padding:4px 14px" id="zeroRows"></div>
+    <div class="dim" id="zeroMsg"></div>
+  </div>
+  <div class="foot"><div class="row"><button class="pri big" id="btnZeroAll" style="flex:2">Zero all forces</button><button class="big" data-go="ready" style="flex:1">Next</button></div></div>
 </section>
 
 <!-- READY -->
 <section class="scr" id="s-ready">
-  <div class="top"><button class="back" data-go="cal" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Ready to row</h1></div>
+  <div class="top"><button class="back" data-go="zero" aria-label="Back"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Ready to row</h1></div>
   <div class="steps" data-step="4"></div>
   <div class="body">
     <div class="card" id="checks" style="padding:2px 14px"></div>
@@ -235,7 +246,11 @@ label.f { display:flex; flex-direction:column; gap:4px; font-size:12px; font-wei
 
 <script>
 "use strict";
-const VERSION = "v1.1 · 28 Nov 01:21";
+const VERSION = "v1.2 · 29 Nov 13:40";
+// Force units: hang test 29 Nov (2, 5, 10 kg at the gate) gave about 10 counts per Newton,
+// so 1 raw count = 0.1 N of force at the pin. Raw counts are still what's recorded.
+const N_PER_COUNT = 0.1;
+const fmtN = c => (c * N_PER_COUNT).toFixed(0) + " N";
 // ================= error capture (first, so it sees everything) =================
 // Last 20 errors are kept in localStorage "boat.errors" (new key) for Copy diagnostics; during a session they are also logged as events (type "error").
 const ERRS = (() => { try { const a = JSON.parse(localStorage.getItem("boat.errors") || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } })();
@@ -505,7 +520,7 @@ async function startSession(resumeMeta) {
       if (resumeMeta.names && !Array.isArray(resumeMeta.names)) S.names = Object.assign({}, resumeMeta.names); if (resumeMeta.boatSize) S.size = resumeMeta.boatSize;
     } else {
       rec.id = "s" + Date.now(); rec.t0 = Date.now(); rec.seq = 0; gps.dist = 0;
-      rec.meta = { id: rec.id, start: rec.t0, status: "recording", version: VERSION, boat: S.rig.boat, boatSize: N(), seatNumbering: "1 = bow", rig: JSON.parse(JSON.stringify(S.rig)), names: Object.assign({}, S.names),
+      rec.meta = { id: rec.id, start: rec.t0, status: "recording", version: VERSION, boat: S.rig.boat, boatSize: N(), seatNumbering: "1 = bow", forceUnits: "force_raw counts minus gate zero; 0.1 N per count at the pin (hang test 29 Nov)", rig: JSON.parse(JSON.stringify(S.rig)), names: Object.assign({}, S.names),
         gates: gates.map(g => ({ ser: g.ser, seat: g.seat, side: g.side, cal: calOf(g.ser).pts, zero: g.zero, sim: !!g.sim })), events: [], strokes: 0, drills: 0 };
       rec.on = true; S.lastRig = JSON.parse(JSON.stringify(S.rig)); S.lastGates = gates.filter(g => !g.sim).map(g => g.ser); saveS();
       gates.forEach(g => { const n = S.names[g.seat]; if (n) logEv({ type: "rower", seat: g.seat, name: n }); });
@@ -579,7 +594,7 @@ function addRecent(n) { if (!n) return; S.recent = [n, ...S.recent.filter(x => x
 
 // ================= rendering =================
 let cur = "home";
-function go(s) { cur = s; document.querySelectorAll(".scr").forEach(e => e.classList.toggle("on", e.id === "s-" + s)); if (s === "home") loadSessions(); if (s === "connect") renderGates(); if (s === "rig") renderRig(); if (s === "cal") renderCal(); if (s === "ready") renderReady(); if (s === "cox") { renderGateDots(); renderCoxMode(); if (!backTrap) { try { history.pushState({ boat: "cox" }, ""); backTrap = true; } catch (e) {} } } }
+function go(s) { cur = s; document.querySelectorAll(".scr").forEach(e => e.classList.toggle("on", e.id === "s-" + s)); if (s === "home") loadSessions(); if (s === "connect") renderGates(); if (s === "rig") renderRig(); if (s === "cal") renderCal(); if (s === "zero") renderZero(); if (s === "ready") renderReady(); if (s === "cox") { renderGateDots(); renderCoxMode(); if (!backTrap) { try { history.pushState({ boat: "cox" }, ""); backTrap = true; } catch (e) {} } } }
 document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) { if (cur === "rig") readRig(); go(b.dataset.go); } });
 document.querySelectorAll(".steps").forEach(el => { const n = +el.dataset.step; el.innerHTML = ["Connect", "Rig", "Calibrate", "Start"].map((s, i) => `<div class="${i < n ? "done" : ""} ${i === n - 1 ? "cur" : ""}"><i></i>${s}</div>`).join(""); });
 
@@ -657,11 +672,22 @@ $("btnCap").onclick = async () => {
   }
   renderCal();
 };
-$("btnZero").onclick = async () => {
-  const g = gateOnSeat(calSeat); if (!g || !g.conn) { toast("Gate not connected"); return; }
-  g.rs = []; toast("Hands off the gate…"); await new Promise(r => setTimeout(r, 1500));
-  const f = g.rs.map(x => x[1]); if (f.length < 10) { toast("No data"); return; }
-  g.zero = Math.round(f.reduce((a, b) => a + b, 0) / f.length); lsSet("oarlockZero:" + g.ser, g.zero); toast("Force zero set: " + g.zero);
+function renderZero() {
+  $("zeroRows").innerHTML = gateSeats().map(i => { const g = gateOnSeat(i); return `<div class="check"><b style="width:64px">${seatLabel(i)}</b><span class="dim" style="flex:1">gate ${esc(g.ser)} · zero ${g.zero}</span><b class="num" style="font-size:24px" data-zf="${esc(g.ser)}">--</b></div>`; }).join("") || '<div class="dim" style="padding:8px 0">Add gates first</div>';
+}
+function updateZero() { gates.forEach(g => { const el = document.querySelector(`[data-zf="${g.ser}"]`); if (el) el.textContent = g.conn && g.force != null && Date.now() - g.last < 2000 ? fmtN(g.force) : g.conn ? "no data" : "off"; }); }
+$("btnZeroAll").onclick = async () => {
+  const live = gates.filter(g => g.conn); if (!live.length) { toast("No gates connected"); return; }
+  $("btnZeroAll").disabled = true; $("btnZeroAll").textContent = "Hands off… 2 s"; live.forEach(g => g.rs = []);
+  await new Promise(r => setTimeout(r, 2000));
+  const done = [], bad = [];
+  live.forEach(g => { const f = g.rs.map(x => x[1]); if (f.length < 10) { bad.push(seatLabel(g.seat) + " (no data)"); return; }
+    const m = f.reduce((a, b) => a + b, 0) / f.length, sd = Math.sqrt(f.reduce((a, b) => a + (b - m) ** 2, 0) / f.length);
+    if (sd > 40) { bad.push(seatLabel(g.seat) + " (moving)"); return; }
+    g.zero = Math.round(m); lsSet("oarlockZero:" + g.ser, g.zero); done.push(seatLabel(g.seat)); logEv({ type: "zero", seat: g.seat, ser: g.ser, zero: g.zero }); });
+  $("btnZeroAll").disabled = false; $("btnZeroAll").textContent = "Zero all forces";
+  $("zeroMsg").textContent = (done.length ? "Zeroed: " + done.join(", ") + ". " : "") + (bad.length ? "Not zeroed: " + bad.join(", ") + ". Keep hands off and try again." : "");
+  renderZero();
 };
 
 function renderReady() {
@@ -689,7 +715,7 @@ function updateLiveGates() {
     if (g.prevA == null || Date.now() - (g.prevAT || 0) > 600) { g.mv = fresh && g.prevA != null && Math.abs(g.angle - g.prevA) > 2; g.prevA = fresh ? g.angle : null; g.prevAT = Date.now(); }
     row.classList.toggle("off", !fresh); row.classList.toggle("mv", !!(fresh && g.mv));
     row.querySelector("[data-a]").textContent = fresh ? (g.angle > 0 ? "+" : "") + g.angle.toFixed(0) + "°" : g.conn ? "no data" : "off";
-    row.querySelector("[data-f]").textContent = fresh && g.force != null ? String(g.force) : "--";
+    row.querySelector("[data-f]").textContent = fresh && g.force != null ? fmtN(g.force) : "--";
     row.querySelector(".bar i").style.left = fresh ? Math.max(0, Math.min(100, 50 + g.angle * 50 / 70)).toFixed(1) + "%" : "50%";
   });
 }
@@ -727,7 +753,8 @@ setInterval(() => {
     renderGateDots();
     $("btnAddCox").style.display = gates.filter(g => g.conn).length < 4 && navigator.bluetooth ? "" : "none";
   }
-  if (cur === "cal") { const g = gateOnSeat(calSeat); $("calDeg").textContent = g && g.angle != null && Date.now() - g.last < 2000 ? (g.angle > 0 ? "+" : "") + g.angle.toFixed(1) + "°" : "--"; $("fNow").textContent = g && g.force != null ? g.force : "--"; }
+  if (cur === "cal") { const g = gateOnSeat(calSeat); $("calDeg").textContent = g && g.angle != null && Date.now() - g.last < 2000 ? (g.angle > 0 ? "+" : "") + g.angle.toFixed(1) + "°" : "--"; }
+  if (cur === "zero") updateZero();
   if (cur === "ready") { updateLiveGates(); if (Math.random() < .1 && !$("m-confirm").classList.contains("on")) renderReady(); }
   if (cur === "connect" && Math.random() < .2 && !$("gateList").contains(document.activeElement)) renderGates();
 }, 200);

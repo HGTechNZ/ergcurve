@@ -143,7 +143,13 @@ async function exportVia(p, btn) { const n = p.blobs.length; click(btn); for (le
   click(p.d.querySelector('#s-connect [data-go="rig"]')); check("Rig screen", onScreen(p, "rig"));
   p.$("rBoat").value = "Test Eight"; p.$("rOar").value = "372";
   click(p.d.querySelector('#s-rig [data-go="cal"]')); check("Calibrate screen", onScreen(p, "cal"));
-  click(p.d.querySelector('#s-cal [data-go="ready"]')); check("Ready screen", onScreen(p, "ready"));
+  click(p.d.querySelector('#s-cal [data-go="zero"]')); check("Zero forces screen", onScreen(p, "zero"));
+  await sleep(300);
+  check("zero screen lists 4 gates", p.d.querySelectorAll("#zeroRows [data-zf]").length === 4, p.d.querySelectorAll("#zeroRows [data-zf]").length);
+  click(p.$("btnZeroAll")); await sleep(2300);
+  check("zero all reports a result", /Zeroed|Not zeroed/.test(p.$("zeroMsg").textContent), p.$("zeroMsg").textContent);
+  check("zero screen shows Newtons", [...p.d.querySelectorAll("#zeroRows [data-zf]")].every(e => / N$|no data/.test(e.textContent)), [...p.d.querySelectorAll("#zeroRows [data-zf]")].map(e => e.textContent));
+  click(p.d.querySelector('#s-zero [data-go="ready"]')); check("Ready screen", onScreen(p, "ready"));
   await sleep(1200);
   const rows = [...p.d.querySelectorAll("#liveGates .lg")];
   check("Ready shows a live row per gate", rows.length === 4, rows.length);
@@ -208,7 +214,7 @@ async function exportVia(p, btn) { const n = p.blobs.length; click(btn); for (le
   check("export from Home matches", ex2.packets.length === ex.packets.length);
   click(p.$("btnDiag")); for (let i = 0; i < 50 && !p.clip.length; i++) await sleep(20);
   const diag = p.clip[0] || "";
-  check("Copy diagnostics copies version, gates, storage, errors", /Boat Recorder v1\.1/.test(diag) && /Gates \(4\)/.test(diag) && /Storage/.test(diag) && /test uncaught boom/.test(diag), diag);
+  check("Copy diagnostics copies version, gates, storage, errors", /Boat Recorder v1\.\d/.test(diag) && /Gates \(4\)/.test(diag) && /Storage/.test(diag) && /test uncaught boom/.test(diag), diag);
   // boat size change: 4 gates on 6,5,4,3 in an eight -> a four
   click(p.$("btnNew")); click(p.d.querySelector('[data-size="4"]'));
   const seats4 = p.w.eval("gates.map(g => g.seat).sort()");
@@ -238,10 +244,10 @@ async function exportVia(p, btn) { const n = p.blobs.length; click(btn); for (le
     check("gate not in the last session is not restored", !p.w.eval("gates.some(g => g.ser === '1109999')"));
     check("connections made one at a time", stats.max === 1, stats);
     check("restored gates keep their seats (3-6)", p.w.eval("gates.map(g => g.seat).sort().join()") === "3,4,5,6");
-    click(p.$("btnNew")); click(p.d.querySelector('#s-connect [data-go="rig"]')); click(p.d.querySelector('#s-rig [data-go="cal"]')); click(p.d.querySelector('#s-cal [data-go="ready"]'));
+    click(p.$("btnNew")); click(p.d.querySelector('#s-connect [data-go="rig"]')); click(p.d.querySelector('#s-rig [data-go="cal"]')); click(p.d.querySelector('#s-cal [data-go="zero"]')); click(p.d.querySelector('#s-zero [data-go="ready"]'));
     await sleep(800);
     check("Ready live rows show real gate angles", [...p.d.querySelectorAll("#liveGates [data-a]")].every(e => /°$/.test(e.textContent)), [...p.d.querySelectorAll("#liveGates [data-a]")].map(e => e.textContent));
-    check("Ready live rows show force", [...p.d.querySelectorAll("#liveGates [data-f]")].every(e => e.textContent === "120"), [...p.d.querySelectorAll("#liveGates [data-f]")].map(e => e.textContent));
+    check("Ready live rows show force", [...p.d.querySelectorAll("#liveGates [data-f]")].every(e => e.textContent === "12 N"), [...p.d.querySelectorAll("#liveGates [data-f]")].map(e => e.textContent));
     click(p.$("btnStart")); for (let i = 0; i < 50 && !onScreen(p, "cox"); i++) await sleep(20);
     await sleep(1000);
     const d5 = bt.devs[2], d6 = bt.devs[3];
@@ -280,7 +286,7 @@ async function exportVia(p, btn) { const n = p.blobs.length; click(btn); for (le
   const idb2 = new IDBFactory();
   p = await load(idb2);
   click(p.$("btnNew")); click(p.$("btnSim")); await sleep(100);
-  click(p.d.querySelector('#s-connect [data-go="rig"]')); click(p.d.querySelector('#s-rig [data-go="cal"]')); click(p.d.querySelector('#s-cal [data-go="ready"]'));
+  click(p.d.querySelector('#s-connect [data-go="rig"]')); click(p.d.querySelector('#s-rig [data-go="cal"]')); click(p.d.querySelector('#s-cal [data-go="zero"]')); click(p.d.querySelector('#s-zero [data-go="ready"]'));
   click(p.$("btnStart")); for (let i = 0; i < 50 && !onScreen(p, "cox"); i++) await sleep(20);
   const rsid = p.w.eval("rec.id");
   click(p.$("btnDrill")); // a drill is running when the app dies

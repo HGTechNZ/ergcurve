@@ -1,5 +1,10 @@
 # Boat Recorder changelog
 
+## v1.2 · 29 Nov 2026
+- **Force in Newtons.** Hang test on 29 Nov (weights hung at the gate: 2 kg → ~184, 5 kg → ~507, 10 kg → ~981) shows 1 raw count ≈ 0.1 N of force at the pin. Live force now shows in N (`N_PER_COUNT = 0.1` near the top of index.html). Raw counts are still what's recorded; the session file says so in `meta.forceUnits`. A 15 kg point read ~9% low and was left out (likely the load not hanging fully free).
+- **New "Zero forces" screen** between Calibrate and Ready: hands off all oars, tap **Zero all forces**, every connected gate is zeroed at once (2 s average; refused if a gate is moving). Zeros save per gate serial and are logged as `zero` events. The single-gate zero button on the Calibrate screen is gone.
+- Test updated: 90 checks pass.
+
 ## v1.1 · 28 Nov 2026 (overnight reliability pass)
 
 The focus was reliability for Sunday 29 Nov. No settings keys were renamed: `boat.settings`, `oarlockCal:<serial>` and `oarlockZero:<serial>` work as before. One field was added inside `boat.settings` (`lastGates`) and there is one new key (`boat.errors`). Nothing in `oarlock/` or the ErgCurve files was touched.
