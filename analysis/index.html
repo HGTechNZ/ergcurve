@@ -80,7 +80,7 @@ td.warn { color:var(--drill); font-weight:700; }
     <section class="card">
       <h2>Crew summary <span class="dim" id="sumSub"></span></h2>
       <div class="wrap"><table id="tbl"></table></div>
-      <div class="dim" style="margin-top:8px">Pin force from the gate (0.1 N per count). Handle force = pin × (oar − inboard) ÷ oar. Slip and wash: degrees at catch and finish below 30% of peak. Catch timing: + = later than the reference seat (highest seat with data). Consistency: standard deviation stroke to stroke.</div>
+      <div class="dim" style="margin-top:8px">Pin force from the gate (0.1 N per count). Handle force = pin × (oar − inboard) ÷ oar. Power (W) = work per stroke (handle force × handle travel, radius inboard − 6 cm) × strokes per second: an estimate, like NK's. Slip and wash: degrees at catch and finish below 30% of peak. Catch timing: + = later than the reference seat (highest seat with data). Consistency: standard deviation stroke to stroke.</div>
       <div class="chips" style="margin-top:10px"><button id="btnCsv">Download per-stroke CSV</button></div>
     </section>
 
@@ -176,7 +176,7 @@ function load(j) {
       for (let k = r; k <= w; k++) { fsum += (fr[k] - zero) * N_PER_COUNT; fn++; }
       return { t: t[ci], catch: a[ci], fin: a[fi], len: a[fi] - a[ci], slip: a[r] - a[ci], wash: a[fi] - a[w], peak: pk, peakH: pk * hRatio, peakA: pa, avg: fn ? fsum / fn * hRatio : 0, work, ci, fi, tEnd: t[x.n], name: nameAt(s, t[ci]) };
     });
-    d.strokes.forEach((x, k) => { const nx = d.strokes[k + 1]; x.rate = nx && nx.t - x.t < 6000 ? 60000 / (nx.t - x.t) : null; });
+    d.strokes.forEach((x, k) => { const nx = d.strokes[k + 1]; x.rate = nx && nx.t - x.t < 6000 ? 60000 / (nx.t - x.t) : null; x.power = x.rate ? x.work * x.rate / 60 : null; }); // watts = work per stroke × strokes per second
   }
   // reference seat: most strokes among the highest seats
   const ref = seats.slice().sort((x, y) => data[y].strokes.length - data[x].strokes.length)[0];
@@ -286,7 +286,7 @@ function renderBoatSide() {
   const el = $("boatSide"); if (!boatFocus) { el.style.display = "none"; return; }
   const X = S.data[boatFocus].strokes.filter(inRange); el.style.display = "";
   if (!X.length) { el.innerHTML = "No strokes from this seat in the selection."; return; }
-  const sy = X.map(x => x.sync).filter(v => v != null), rows = [["Strokes", X.length], ["Catch", stat(X, x => x.catch) + "°"], ["Finish", "+" + stat(X, x => x.fin) + "°"], ["Length", stat(X, x => x.len) + "°"], ["Slip", stat(X, x => x.slip) + "°"], ["Wash", stat(X, x => x.wash) + "°"], ["Effective", stat(X, x => x.len - x.slip - x.wash) + "°"], ["Peak handle force", stat(X, x => x.peakH) + " N"], ["Peak at", stat(X, x => x.peakA) + "°"], ["Catch timing", boatFocus === S.refSeat ? "reference" : sy.length ? (mean(sy) > 0 ? "+" : "") + mean(sy).toFixed(0) + " ms" : "–"]];
+  const sy = X.map(x => x.sync).filter(v => v != null), rows = [["Strokes", X.length], ["Catch", stat(X, x => x.catch) + "°"], ["Finish", "+" + stat(X, x => x.fin) + "°"], ["Length", stat(X, x => x.len) + "°"], ["Slip", stat(X, x => x.slip) + "°"], ["Wash", stat(X, x => x.wash) + "°"], ["Effective", stat(X, x => x.len - x.slip - x.wash) + "°"], ["Peak handle force", stat(X, x => x.peakH) + " N"], ["Power", stat(X, x => x.power) + " W"], ["Peak at", stat(X, x => x.peakA) + "°"], ["Catch timing", boatFocus === S.refSeat ? "reference" : sy.length ? (mean(sy) > 0 ? "+" : "") + mean(sy).toFixed(0) + " ms" : "–"]];
   el.innerHTML = `<b style="font-size:17px;color:var(--ink)">${esc(seatName(boatFocus))}</b><div class="dim">gate ${esc(S.data[boatFocus].g.ser || "")}${S.data[boatFocus].flip ? " · angles flipped" : ""}</div><table style="margin-top:8px">${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table><div class="dim" style="margin-top:6px">Force curve for this seat is in "One seat in detail" below.</div>`;
 }
 $("btnBoatAll").onclick = () => zoomBoat(null);
@@ -328,13 +328,14 @@ function renderTable() {
   const rows = S.seats.map(s => { const X = S.data[s].strokes.filter(inRange); return { s, X }; });
   const n = rows.reduce((a, r) => a + r.X.length, 0);
   $("rangeTxt").textContent = `Selected ${fmtDur(range[0])} to ${fmtDur(range[1])}`;
-  $("sumSub").textContent = `${fmtDur(range[1] - range[0])} selected · ${n} seat-strokes`;
+  const pw = rows.filter(r => !S.data[r.s].suspect).map(r => mean(r.X.map(x => x.power).filter(v => v != null))).filter(isFinite);
+  $("sumSub").textContent = `${fmtDur(range[1] - range[0])} selected · ${n} seat-strokes${pw.length ? ` · average ${mean(pw).toFixed(0)} W per rower (${pw.length} reliable gates)` : ""}`;
   const syncs = rows.map(r => mean(r.X.map(x => x.sync).filter(v => v != null)));
   const worst = syncs.map((v, i) => [Math.abs(v || 0), i]).sort((a, b) => b[0] - a[0])[0];
-  $("tbl").innerHTML = `<tr><th>Seat</th><th>Strokes</th><th>Catch °</th><th>Finish °</th><th>Length °</th><th>Slip °</th><th>Wash °</th><th>Eff. length °</th><th>Peak handle N</th><th>Avg handle N</th><th>Peak at °</th><th>Work J</th><th>Catch timing ms</th><th>Timing consistency ms</th><th>Length consistency °</th></tr>` +
-    rows.map((r, i) => { const X = r.X; if (!X.length) return `<tr><td><span style="color:${seatCol[r.s]}">■</span> ${esc(seatName(r.s))}</td><td>0</td><td colspan="13" class="dim" style="text-align:left">no data in this selection</td></tr>`;
+  $("tbl").innerHTML = `<tr><th>Seat</th><th>Strokes</th><th>Catch °</th><th>Finish °</th><th>Length °</th><th>Slip °</th><th>Wash °</th><th>Eff. length °</th><th>Peak handle N</th><th>Avg handle N</th><th>Peak at °</th><th>Work J</th><th>Power W</th><th>Catch timing ms</th><th>Timing consistency ms</th><th>Length consistency °</th></tr>` +
+    rows.map((r, i) => { const X = r.X; if (!X.length) return `<tr><td><span style="color:${seatCol[r.s]}">■</span> ${esc(seatName(r.s))}</td><td>0</td><td colspan="14" class="dim" style="text-align:left">no data in this selection</td></tr>`;
       const sy = X.map(x => x.sync).filter(v => v != null);
-      return `<tr><td><span style="color:${seatCol[r.s]}">■</span> ${esc(seatName(r.s))}${S.data[r.s].flip ? " <span class='dim'>(flipped)</span>" : ""}</td><td>${X.length}</td><td>${stat(X, x => x.catch)}</td><td>+${stat(X, x => x.fin)}</td><td>${stat(X, x => x.len)}</td><td>${stat(X, x => x.slip)}</td><td>${stat(X, x => x.wash)}</td><td>${stat(X, x => x.len - x.slip - x.wash)}</td><td>${stat(X, x => x.peakH)}</td><td>${stat(X, x => x.avg)}</td><td>${stat(X, x => x.peakA)}</td><td>${stat(X, x => x.work)}</td>
+      return `<tr><td><span style="color:${seatCol[r.s]}">■</span> ${esc(seatName(r.s))}${S.data[r.s].flip ? " <span class='dim'>(flipped)</span>" : ""}</td><td>${X.length}</td><td>${stat(X, x => x.catch)}</td><td>+${stat(X, x => x.fin)}</td><td>${stat(X, x => x.len)}</td><td>${stat(X, x => x.slip)}</td><td>${stat(X, x => x.wash)}</td><td>${stat(X, x => x.len - x.slip - x.wash)}</td><td>${stat(X, x => x.peakH)}</td><td>${stat(X, x => x.avg)}</td><td>${stat(X, x => x.peakA)}</td><td>${stat(X, x => x.work)}</td><td>${stat(X, x => x.power)}</td>
       <td class="${worst && worst[1] === i && worst[0] > 40 ? "warn" : ""}">${r.s === S.refSeat ? "ref" : sy.length ? (mean(sy) > 0 ? "+" : "") + mean(sy).toFixed(0) : "–"}</td><td>${r.s === S.refSeat ? "–" : sd(sy).toFixed(0)}</td><td>${sd(X.map(x => x.len)).toFixed(1)}</td></tr>`; }).join("");
 }
 function canvas(id) { const c = $(id), dpr = devicePixelRatio || 1, W = c.clientWidth;
@@ -397,8 +398,8 @@ function drawSeat(s) {
   [-60, -40, -20, 0, 20, 40].forEach(v => { x.fillStyle = "#9fb2c5"; x.fillText((v > 0 ? "+" : "") + v + "°", Xa(v) - 10, H - 4); });
 }
 $("btnCsv").onclick = () => {
-  const head = "seat,rower,time_s,catch_deg,finish_deg,length_deg,slip_deg,wash_deg,peak_pin_N,peak_handle_N,avg_handle_N,peak_angle_deg,work_J,rate_spm,catch_timing_ms";
-  const rows = []; S.seats.forEach(s => S.data[s].strokes.filter(inRange).forEach(st => rows.push([s, '"' + (st.name || "").replace(/"/g, "'") + '"', (st.t / 1000).toFixed(2), st.catch.toFixed(1), st.fin.toFixed(1), st.len.toFixed(1), st.slip.toFixed(1), st.wash.toFixed(1), st.peak.toFixed(0), st.peakH.toFixed(0), st.avg.toFixed(0), st.peakA.toFixed(1), st.work.toFixed(0), st.rate ? st.rate.toFixed(1) : "", st.sync == null ? "" : st.sync.toFixed(0)].join(","))));
+  const head = "seat,rower,time_s,catch_deg,finish_deg,length_deg,slip_deg,wash_deg,peak_pin_N,peak_handle_N,avg_handle_N,peak_angle_deg,work_J,power_W,rate_spm,catch_timing_ms";
+  const rows = []; S.seats.forEach(s => S.data[s].strokes.filter(inRange).forEach(st => rows.push([s, '"' + (st.name || "").replace(/"/g, "'") + '"', (st.t / 1000).toFixed(2), st.catch.toFixed(1), st.fin.toFixed(1), st.len.toFixed(1), st.slip.toFixed(1), st.wash.toFixed(1), st.peak.toFixed(0), st.peakH.toFixed(0), st.avg.toFixed(0), st.peakA.toFixed(1), st.work.toFixed(0), st.power != null ? st.power.toFixed(0) : "", st.rate ? st.rate.toFixed(1) : "", st.sync == null ? "" : st.sync.toFixed(0)].join(","))));
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([head + "\n" + rows.join("\n")], { type: "text/csv" })); a.download = `strokes-${(S.m.boat || "session").replace(/\W+/g, "")}-${new Date(S.m.start).toISOString().slice(0, 10)}.csv`; a.click();
 };
 window.addEventListener("resize", () => { if (S) { clearTimeout(window._rz); window._rz = setTimeout(render, 200); } });
