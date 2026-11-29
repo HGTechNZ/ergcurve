@@ -1,5 +1,8 @@
 # Boat Recorder changelog
 
+## v1.2.1 · 29 Nov 2026
+- **GPS speed/split:** uses the phone's own GPS speed when available; otherwise ignores position jumps smaller than the GPS accuracy, so wander indoors or at the pontoon no longer shows a fake split. Split still shows "--" below 0.7 m/s (slower than a walk), which is expected.
+
 ## v1.2 · 29 Nov 2026
 - **Force in Newtons.** Hang test on 29 Nov (weights hung at the gate: 2 kg → ~184, 5 kg → ~507, 10 kg → ~981) shows 1 raw count ≈ 0.1 N of force at the pin. Live force now shows in N (`N_PER_COUNT = 0.1` near the top of index.html). Raw counts are still what's recorded; the session file says so in `meta.forceUnits`. A 15 kg point read ~9% low and was left out (likely the load not hanging fully free).
 - **New "Zero forces" screen** between Calibrate and Ready: hands off all oars, tap **Zero all forces**, every connected gate is zeroed at once (2 s average; refused if a gate is moving). Zeros save per gate serial and are logged as `zero` events. The single-gate zero button on the Calibrate screen is gone.

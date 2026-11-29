@@ -1,7 +1,7 @@
 // Boat Recorder offline cache. Network first, so a reload always picks up the newest version when online.
 // v1.1: if the network doesn't answer within 3 s (weak wifi at the shed, no SIM on the water) the cached copy is used,
 // and older boat-* caches are cleared on activate. Other apps' caches (oarlock-*, ErgCurve) are left alone.
-const CACHE = "boat-v3";
+const CACHE = "boat-v4";
 const FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" }))))); self.skipWaiting(); });
 self.addEventListener("activate", e => {

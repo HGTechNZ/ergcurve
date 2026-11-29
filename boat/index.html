@@ -246,7 +246,7 @@ label.f { display:flex; flex-direction:column; gap:4px; font-size:12px; font-wei
 
 <script>
 "use strict";
-const VERSION = "v1.2 · 29 Nov 13:40";
+const VERSION = "v1.2.1 · 29 Nov 15:30";
 // Force units: hang test 29 Nov (2, 5, 10 kg at the gate) gave about 10 counts per Newton,
 // so 1 raw count = 0.1 N of force at the pin. Raw counts are still what's recorded.
 const N_PER_COUNT = 0.1;
@@ -554,7 +554,8 @@ function startGps() {
     if (gps.last && c.accuracy < 25) {
       const d = hav(gps.last.lat, gps.last.lon, c.latitude, c.longitude), dt = (t - gps.last.t) / 1000;
       // v1.1: distance only counts while moving (>= 0.5 m/s), so GPS wander at the pontoon doesn't add metres
-      if (dt > 0 && d / dt < 9) { const mv = c.speed != null && c.speed >= 0 ? c.speed : d / dt; if (rec.on && mv >= 0.5) gps.dist += d; const v = c.speed != null && c.speed >= 0 ? c.speed : d / dt; gps.speed = gps.speed ? gps.speed * .7 + v * .3 : v; }
+      // v1.2.1: trust the phone's own (Doppler) speed when it gives one; otherwise only count movement bigger than the GPS error, so wander indoors or at the pontoon reads as stopped
+      if (dt > 0 && d / dt < 9) { const v = c.speed != null && c.speed >= 0 ? c.speed : (d > c.accuracy ? d / dt : 0); if (rec.on && v >= 0.5) gps.dist += d; gps.speed = gps.speed ? gps.speed * .6 + v * .4 : v; }
     }
     if (c.accuracy < 25) gps.last = { lat: c.latitude, lon: c.longitude, t };
   }, e => { gps.err = e && e.code; if (e && e.code === 1) noteErr("GPS permission denied", "gps"); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
