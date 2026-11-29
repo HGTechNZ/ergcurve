@@ -74,6 +74,7 @@ td.warn { color:var(--drill); font-weight:700; }
       <div class="fig"><canvas id="cvTime" height="320"></canvas></div>
       <div style="margin-top:10px" class="dim">Analyse:</div>
       <div class="chips" id="ranges" style="margin-top:6px"></div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px"><input type="checkbox" id="fullOnly" checked style="width:20px;height:20px"> Full strokes only <span class="dim">(leaves out touching/paddling, part strokes like quarter-slide or arms-only, and strokes while nearly stopped)</span></label>
       <div class="dim" id="rangeTxt" style="margin-top:6px"></div>
     </section>
 
@@ -197,6 +198,7 @@ function load(j) {
     if ((!on || k === smooth.length - 1) && bs != null) { if (r.t - bs >= 8000 && r.t - bs < 120000 && bmax >= 4.6) bursts.push([bs - 5000, r.t + 3000, bmax]); bs = null; } });
   // drills
   const drills = [], open = {}; (j.events || []).forEach(e => { if (e.type === "drill_start") open[e.n] = e.t; if (e.type === "drill_name") open["n" + e.n] = e.name; if (e.type === "drill_end" && open[e.n] != null) drills.push({ n: e.n, a: open[e.n], b: e.t, name: e.name || open["n" + e.n] || "Drill " + e.n }); });
+  for (const k in selCache) delete selCache[k];
   S = { j, m, T, seats, data, refSeat, gps: smooth, pieces, bursts, drills, hRatio, oar, inb, corr, nameAt };
   range = [0, T];
   render();
@@ -205,6 +207,18 @@ function load(j) {
 // ---------- rendering ----------
 function fmtDur(ms) { const s = Math.round(ms / 1000), h = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60; return (h ? h + ":" + String(mm).padStart(2, "0") : mm) + ":" + String(s % 60).padStart(2, "0"); }
 function inRange(x) { return x.t >= range[0] && x.t < range[1]; }
+// Full strokes only: drop touching/paddling, partial strokes and stationary bits, judged against this seat's own strokes in the selection
+let fullOnly = true; const selCache = {};
+function boatSpeedAt(t) { const g = S.gps; if (!g.length) return null; let lo = 0, hi = g.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (g[m].t < t) lo = m; else hi = m; } return Math.abs(g[lo].t - t) < 5000 ? g[lo].sp : null; }
+function sel(s) {
+  const key = s + ":" + range.join("-") + ":" + fullOnly; if (selCache[key]) return selCache[key];
+  const X = S.data[s].strokes.filter(inRange); let out = X;
+  if (fullOnly && X.length >= 5) {
+    const ml = median(X.map(x => x.len)), mp = median(X.map(x => x.peakH)), bad = S.data[s].suspect;
+    out = X.filter(x => x.len >= .75 * ml && (bad || x.peakH >= .35 * mp) && (x.rate == null || (x.rate >= 12 && x.rate <= 50)) && (() => { const v = boatSpeedAt(x.t); return v == null || v >= 1.5; })());
+  }
+  out.dropped = X.length - out.length; selCache[key] = out; return out;
+}
 const BAD = "❗"; // shown next to every seat whose gate force is unreliable
 function seatName(s, t) { const n = S.nameAt(s, t == null ? range[0] : t), bad = S.data[s] && S.data[s].suspect ? " " + BAD : ""; return (n ? `${s} · ${n}` : `Seat ${s}`) + bad; }
 function render() {
@@ -251,7 +265,7 @@ function renderBoat() {
   h += `<text x="1150" y="${mid + 5}" fill="#9fb2c5" font-size="14" text-anchor="end">bow ▶</text><circle cx="70" cy="${mid}" r="10" fill="#2d4a6b"/><text x="70" y="${mid + 30}" fill="#9fb2c5" font-size="12" text-anchor="middle">cox</text>`;
   for (let n = 1; n <= N; n++) {
     const d = S.data[n], g = d ? d.g : null, side = g && g.side ? g.side : ((N - n) % 2 === 0 ? "stroke" : "bow"), top = side === "stroke", cx = seatX(n), py = mid + (top ? -1 : 1) * 70;
-    const X = d ? d.strokes.filter(inRange) : [], has = X.length >= 5, foc = boatFocus === n;
+    const X = d ? sel(n) : [], has = X.length >= 5, foc = boatFocus === n;
     h += `<g data-seat="${n}" style="cursor:pointer">`;
     h += `<rect x="${cx - 16}" y="${mid - 14}" width="32" height="28" rx="6" fill="${has ? seatCol[n] : "#2d4a6b"}" opacity="${has ? .9 : .6}"/><text x="${cx}" y="${mid + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#0b1a2e">${n}</text>`;
     h += `<line x1="${cx - 14}" y1="${mid + (top ? -14 : 14)}" x2="${cx}" y2="${py}" stroke="#7f9bb8" stroke-width="3"/><line x1="${cx + 14}" y1="${mid + (top ? -14 : 14)}" x2="${cx}" y2="${py}" stroke="#7f9bb8" stroke-width="3"/>`;
@@ -286,14 +300,15 @@ function zoomBoat(n) {
 }
 function renderBoatSide() {
   const el = $("boatSide"); if (!boatFocus) { el.style.display = "none"; return; }
-  const X = S.data[boatFocus].strokes.filter(inRange); el.style.display = "";
+  const X = sel(boatFocus); el.style.display = "";
   if (!X.length) { el.innerHTML = "No strokes from this seat in the selection."; return; }
   const sy = X.map(x => x.sync).filter(v => v != null), rows = [["Strokes", X.length], ["Catch", stat(X, x => x.catch) + "°"], ["Finish", "+" + stat(X, x => x.fin) + "°"], ["Length", stat(X, x => x.len) + "°"], ["Slip", stat(X, x => x.slip) + "°"], ["Wash", stat(X, x => x.wash) + "°"], ["Effective", stat(X, x => x.len - x.slip - x.wash) + "°"], ["Peak handle force", stat(X, x => x.peakH) + " N"], ["Power", stat(X, x => x.power) + " W"], ["Peak at", stat(X, x => x.peakA) + "°"], ["Catch timing", boatFocus === S.refSeat ? "reference" : sy.length ? (mean(sy) > 0 ? "+" : "") + mean(sy).toFixed(0) + " ms" : "–"]];
   el.innerHTML = `<b style="font-size:17px;color:var(--ink)">${esc(seatName(boatFocus))}</b><div class="dim">gate ${esc(S.data[boatFocus].g.ser || "")}${S.data[boatFocus].flip ? " · angles flipped" : ""}</div><table style="margin-top:8px">${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table><div class="dim" style="margin-top:6px">Force curve for this seat is in "One seat in detail" below.</div>`;
 }
 $("btnBoatAll").onclick = () => zoomBoat(null);
+$("fullOnly").onchange = e => { fullOnly = e.target.checked; render(); };
 function renderCoach() {
-  const rows = S.seats.map(s => ({ s, X: S.data[s].strokes.filter(inRange) })).filter(r => r.X.length >= 8);
+  const rows = S.seats.map(s => ({ s, X: sel(s) })).filter(r => r.X.length >= 8);
   $("coachSub").textContent = `${fmtDur(range[0])}–${fmtDur(range[1])}`;
   if (rows.length < 2) { $("coach").innerHTML = '<div class="dim">Pick a piece with at least 8 strokes on two or more seats.</div>'; return; }
   const M = rows.map(r => { const X = r.X, sy = X.map(x => x.sync).filter(v => v != null), q = Math.max(3, Math.floor(X.length / 4));
@@ -327,9 +342,10 @@ function renderCoach() {
   }).join("");
 }
 function renderTable() {
-  const rows = S.seats.map(s => { const X = S.data[s].strokes.filter(inRange); return { s, X }; });
+  const rows = S.seats.map(s => { const X = sel(s); return { s, X }; });
   const n = rows.reduce((a, r) => a + r.X.length, 0);
-  $("rangeTxt").textContent = `Selected ${fmtDur(range[0])} to ${fmtDur(range[1])}`;
+  const dropped = S.seats.reduce((a, s2) => a + (sel(s2).dropped || 0), 0);
+  $("rangeTxt").textContent = `Selected ${fmtDur(range[0])} to ${fmtDur(range[1])}` + (fullOnly ? ` · ${dropped} light or part strokes left out` : " · all strokes included");
   const pw = rows.filter(r => !S.data[r.s].suspect).map(r => mean(r.X.map(x => x.power).filter(v => v != null))).filter(isFinite);
   $("sumSub").textContent = `${fmtDur(range[1] - range[0])} selected · ${n} seat-strokes${pw.length ? ` · average ${mean(pw).toFixed(0)} W per rower (${pw.length} reliable gates)` : ""}`;
   const syncs = rows.map(r => mean(r.X.map(x => x.sync).filter(v => v != null)));
@@ -369,7 +385,7 @@ function curveOf(X, d) { // align every drive from catch (0%) to finish (100%), 
 }
 function drawCurves() {
   const { x, W, H } = canvas("cvCurve"), L = 44, Rr = W - 10, B = H - 22, X = a => L + (a + 70) / 120 * (Rr - L);
-  const cs = S.seats.map(s => ({ s, c: curveOf(S.data[s].strokes.filter(inRange), S.data[s]) }));
+  const cs = S.seats.map(s => ({ s, c: curveOf(sel(s), S.data[s]) }));
   const fM = Math.max(200, ...cs.flatMap(o => o.c.map(p => p[1]))) * 1.1, Y = f => B - (Math.max(0, f) / fM) * (B - 10);
   axisY(x, L, Rr, Y, [0, 100, 200, 300, 400, 500, 600].filter(v => v < fM), v => v + " N");
   [-60, -40, -20, 0, 20, 40].forEach(v => { x.fillStyle = "#9fb2c5"; x.fillText((v > 0 ? "+" : "") + v + "°", X(v) - 10, H - 4); });
@@ -379,19 +395,19 @@ function drawCurves() {
 function drawSync() {
   const { x, W, H } = canvas("cvSync"), L = 54, Rr = W - 10, B = H - 22, lim = 400, Y = v => 10 + (B - 10) / 2 - (v / lim) * (B - 10) / 2, X = t => L + (t - range[0]) / (range[1] - range[0]) * (Rr - L);
   axisY(x, L, Rr, Y, [-400, -200, 0, 200, 400], v => (v > 0 ? "+" : "") + v + " ms");
-  S.seats.forEach(s => { if (s === S.refSeat) return; x.fillStyle = seatCol[s]; S.data[s].strokes.filter(inRange).forEach(st => { if (st.sync != null) x.fillRect(X(st.t) - 1, Y(Math.max(-lim, Math.min(lim, st.sync))) - 1, 3, 3); }); });
+  S.seats.forEach(s => { if (s === S.refSeat) return; x.fillStyle = seatCol[s]; sel(s).forEach(st => { if (st.sync != null) x.fillRect(X(st.t) - 1, Y(Math.max(-lim, Math.min(lim, st.sync))) - 1, 3, 3); }); });
   x.fillStyle = "#9fb2c5"; x.fillText("later ↑", Rr - 50, 22); x.fillText("earlier ↓", Rr - 58, B - 4);
   $("lgSync").innerHTML = S.seats.filter(s => s !== S.refSeat).map(s => `<span><i style="background:${seatCol[s]}"></i>${esc(seatName(s))}</span>`).join("") + `<span class="dim">vs seat ${S.refSeat}</span>`;
 }
 function drawPeak() {
   const { x, W, H } = canvas("cvPeak"), L = 44, Rr = W - 10, B = H - 22, X = t => L + (t - range[0]) / (range[1] - range[0]) * (Rr - L);
-  const series = S.seats.map(s => { const X0 = S.data[s].strokes.filter(inRange); return { s, p: X0.map((st, k) => [st.t, mean(X0.slice(Math.max(0, k - 9), k + 1).map(q => q.peakH))]) }; });
+  const series = S.seats.map(s => { const X0 = sel(s); return { s, p: X0.map((st, k) => [st.t, mean(X0.slice(Math.max(0, k - 9), k + 1).map(q => q.peakH))]) }; });
   const fM = Math.max(200, ...series.flatMap(o => o.p.map(p => p[1]))) * 1.1, Y = f => B - f / fM * (B - 10);
   axisY(x, L, Rr, Y, [0, 100, 200, 300, 400, 500, 600].filter(v => v < fM), v => v + " N");
   series.forEach(o => { x.strokeStyle = seatCol[o.s]; x.lineWidth = 2; x.beginPath(); let prev = null; o.p.forEach(p => { if (prev && p[0] - prev > 15000) x.moveTo(X(p[0]), Y(p[1])); else if (!prev) x.moveTo(X(p[0]), Y(p[1])); else x.lineTo(X(p[0]), Y(p[1])); prev = p[0]; }); x.stroke(); });
 }
 function drawSeat(s) {
-  const { x, W, H } = canvas("cvSeat"), L = 44, Rr = W - 10, B = H - 22, d = S.data[s], Xs = d.strokes.filter(inRange), Xa = a => L + (a + 70) / 120 * (Rr - L);
+  const { x, W, H } = canvas("cvSeat"), L = 44, Rr = W - 10, B = H - 22, d = S.data[s], Xs = sel(s), Xa = a => L + (a + 70) / 120 * (Rr - L);
   const c = curveOf(Xs, d), sample = Xs.filter((_, k) => k % Math.max(1, Math.ceil(Xs.length / 60)) === 0);
   const fM = Math.max(200, ...Xs.map(st => st.peakH)) * 1.05, Y = f => B - Math.max(0, f) / fM * (B - 10);
   axisY(x, L, Rr, Y, [0, 100, 200, 300, 400, 500, 600, 700].filter(v => v < fM), v => v + " N");
@@ -402,7 +418,7 @@ function drawSeat(s) {
 }
 $("btnCsv").onclick = () => {
   const head = "seat,rower,time_s,catch_deg,finish_deg,length_deg,slip_deg,wash_deg,peak_pin_N,peak_handle_N,avg_handle_N,peak_angle_deg,work_J,power_W,rate_spm,catch_timing_ms";
-  const rows = []; S.seats.forEach(s => S.data[s].strokes.filter(inRange).forEach(st => rows.push([s, '"' + (st.name || "").replace(/"/g, "'") + '"', (st.t / 1000).toFixed(2), st.catch.toFixed(1), st.fin.toFixed(1), st.len.toFixed(1), st.slip.toFixed(1), st.wash.toFixed(1), st.peak.toFixed(0), st.peakH.toFixed(0), st.avg.toFixed(0), st.peakA.toFixed(1), st.work.toFixed(0), st.power != null ? st.power.toFixed(0) : "", st.rate ? st.rate.toFixed(1) : "", st.sync == null ? "" : st.sync.toFixed(0)].join(","))));
+  const rows = []; S.seats.forEach(s => sel(s).forEach(st => rows.push([s, '"' + (st.name || "").replace(/"/g, "'") + '"', (st.t / 1000).toFixed(2), st.catch.toFixed(1), st.fin.toFixed(1), st.len.toFixed(1), st.slip.toFixed(1), st.wash.toFixed(1), st.peak.toFixed(0), st.peakH.toFixed(0), st.avg.toFixed(0), st.peakA.toFixed(1), st.work.toFixed(0), st.power != null ? st.power.toFixed(0) : "", st.rate ? st.rate.toFixed(1) : "", st.sync == null ? "" : st.sync.toFixed(0)].join(","))));
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([head + "\n" + rows.join("\n")], { type: "text/csv" })); a.download = `strokes-${(S.m.boat || "session").replace(/\W+/g, "")}-${new Date(S.m.start).toISOString().slice(0, 10)}.csv`; a.click();
 };
 window.addEventListener("resize", () => { if (S) { clearTimeout(window._rz); window._rz = setTimeout(render, 200); } });
