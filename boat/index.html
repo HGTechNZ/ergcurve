@@ -184,7 +184,7 @@ label.f { display:flex; flex-direction:column; gap:4px; font-size:12px; font-wei
 
 <!-- COX -->
 <section class="scr" id="s-cox" style="overflow:hidden">
-  <div class="strip"><span class="rec"><i></i>REC</span><span class="num" id="vElapsed" style="font-size:22px">0:00</span><span style="flex:1"></span><button id="btnAddCox" style="min-height:36px;font-size:13px;display:none">+ Gate</button><span class="dim" id="vGps">GPS…</span><div class="row" id="gDots" style="gap:8px"></div></div>
+  <div class="strip"><span class="rec"><i></i>REC</span><span class="num" id="vElapsed" style="font-size:22px">0:00</span><span style="flex:1"></span><button id="btnLock" style="min-height:36px;font-size:13px">Pocket lock</button><button id="btnAddCox" style="min-height:36px;font-size:13px;display:none">+ Gate</button><span class="dim" id="vGps">GPS…</span><div class="row" id="gDots" style="gap:8px"></div></div>
   <div class="banner bwarn" id="warnBar"></div>
   <div class="banner bdrill" id="drillBar"></div>
   <div class="cox">
@@ -242,11 +242,16 @@ label.f { display:flex; flex-direction:column; gap:4px; font-size:12px; font-wei
   <b style="font-size:18px" id="mcTitle"></b><div class="dim" id="mcText"></div>
   <div class="row"><button id="mcNo" style="flex:1">Cancel</button><button class="pri" id="mcYes" style="flex:1">OK</button></div>
 </div></div>
+<div id="pocket" style="position:fixed;inset:0;z-index:40;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;touch-action:none">
+  <div style="color:#ef9a9a;font-weight:700;font-size:18px">● Recording · locked</div>
+  <div id="pocketHold" style="width:180px;height:180px;border-radius:50%;border:3px solid #24405f;display:grid;place-items:center;color:#8ea3b8;font-size:15px;text-align:center;padding:20px">Hold here 2 s to unlock</div>
+  <div style="color:#5d7590;font-size:13px">Keep the screen ON. The power button pauses recording.</div>
+</div>
 <div id="toast" role="status"></div>
 
 <script>
 "use strict";
-const VERSION = "v1.2.1 · 29 Nov 15:30";
+const VERSION = "v1.3 · 29 Nov 15:35";
 // Force units: hang test 29 Nov (2, 5, 10 kg at the gate) gave about 10 counts per Newton,
 // so 1 raw count = 0.1 N of force at the pin. Raw counts are still what's recorded.
 const N_PER_COUNT = 0.1;
@@ -734,6 +739,12 @@ function renderCoxMode() {
   $("drillNames").innerHTML = '<span class="dim" style="flex:none">Name it (optional)</span>' + DRILLS.map(n => `<button class="chip ${drill.name === n ? "on" : ""}" data-dn="${esc(n)}">${esc(n)}</button>`).join("");
 }
 $("btnAddCox").onclick = addGate;
+// v1.3: pocket lock. Black screen, touches blocked, recording continues (screen stays on). Hold 2 s to unlock.
+let holdT = null;
+$("btnLock").onclick = () => { $("pocket").style.display = "flex"; logEv({ type: "pocket_lock" }); };
+["pointerdown", "pointerup", "pointercancel", "pointerleave", "click", "touchstart"].forEach(ev => $("pocket").addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); }, { passive: false }));
+$("pocketHold").addEventListener("pointerdown", () => { $("pocketHold").style.borderColor = "#4fc3f7"; holdT = setTimeout(() => { $("pocket").style.display = "none"; $("pocketHold").style.borderColor = "#24405f"; logEv({ type: "pocket_unlock" }); }, 2000); });
+["pointerup", "pointercancel", "pointerleave"].forEach(ev => $("pocketHold").addEventListener(ev, () => { clearTimeout(holdT); $("pocketHold").style.borderColor = "#24405f"; }));
 $("btnDrill").onclick = startDrill; $("btnStopDrill").onclick = stopDrill; $("btnEnd").onclick = endSession; $("btnRower").onclick = openRower;
 $("drillNames").onclick = e => { const b = e.target.closest("[data-dn]"); if (b) nameDrill(b.dataset.dn); };
 $("mrSeats").onclick = e => { const b = e.target.closest("[data-mrs]"); if (b) { mrSeat = +b.dataset.mrs; renderRowerModal(); } };

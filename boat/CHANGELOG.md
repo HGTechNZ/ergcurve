@@ -1,5 +1,8 @@
 # Boat Recorder changelog
 
+## v1.3 · 29 Nov 2026
+- **Pocket lock** button on the cox screen: black screen that blocks all touches while recording continues (the screen stays on, so data keeps flowing). Hold the circle for 2 s to unlock. Logged as `pocket_lock` / `pocket_unlock` events. Note: pressing the power button still pauses recording (Android suspends the page); the gap is marked and Resume continues.
+
 ## v1.2.1 · 29 Nov 2026
 - **GPS speed/split:** uses the phone's own GPS speed when available; otherwise ignores position jumps smaller than the GPS accuracy, so wander indoors or at the pontoon no longer shows a fake split. Split still shows "--" below 0.7 m/s (slower than a walk), which is expected.
 
