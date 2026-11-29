@@ -40,8 +40,14 @@ td.warn { color:var(--drill); font-weight:700; }
 </style>
 </head>
 <body>
-<header><h1>Session Analysis</h1><span class="sub" id="hdrSub">CBHS Rowing · Boat Recorder files · processed on this computer only, nothing is uploaded</span><button id="btnOpen2" style="display:none">Open another session</button></header>
+<header><h1>Session Analysis</h1><button id="btnLib" style="display:none">Sessions</button><span class="sub" id="hdrSub">CBHS Rowing · Boat Recorder files · processed on this computer only, nothing is uploaded</span><button id="btnOpen2" style="display:none">Open another session</button></header>
 <main>
+  <section class="card" id="lib">
+    <h2>Session folder <span class="dim" id="libSub">Keep your session files in one folder on this Mac. Nothing leaves this computer.</span></h2>
+    <div class="chips" id="libBtns"><button class="pri" id="btnPickDir">Choose session folder</button><button id="btnReconnect" style="display:none">Reconnect folder</button><button id="btnRefresh" style="display:none">Refresh</button></div>
+    <div class="dim" id="libMsg" style="margin-top:6px"></div>
+    <div class="wrap"><table id="libTbl" style="margin-top:8px"></table></div>
+  </section>
   <section class="card" id="drop">
     <b style="font-size:18px">Open a session file</b>
     <span class="dim">The .json file exported from Boat Recorder (Home → Export file). Drag it here or choose it.</span>
@@ -52,6 +58,15 @@ td.warn { color:var(--drill); font-weight:700; }
 
   <div id="hidden">
     <section class="card"><h2 id="sessTitle">Session</h2><div class="stats" id="overview"></div></section>
+    <section class="card"><h2>Boat view <span class="dim">arcs show each rower's average stroke in the selection: <span style="color:#ef5350">■</span> slip · <span style="color:#4fc3f7">■</span> effective · <span style="color:#ffb74d">■</span> wash. Click a seat to zoom in.</span> <button id="btnBoatAll" style="display:none">Whole boat</button></h2>
+      <div style="display:flex;gap:14px;flex-wrap:wrap"><svg id="boat" viewBox="0 0 1200 440" style="flex:3 1 560px;width:100%;height:auto;background:#0e2036;border-radius:12px;cursor:pointer" role="img" aria-label="Boat diagram with each rower's stroke arc"></svg>
+      <div id="boatSide" style="flex:1 1 240px;display:none" class="dim"></div></div>
+    </section>
+    <section class="card"><h2>Coaching <span class="dim" id="coachSub"></span></h2><div id="coach" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px"></div>
+      <div class="dim" style="margin-top:8px">Compared with the rest of the crew in the selected piece. Thresholds: catch timing ±40 ms, angles ±4°, force ±20%. Treat force on a gate flagged as unreliable with caution.</div>
+      <h2 style="margin-top:14px">Coach notes <span class="dim" id="noteSaved"></span></h2>
+      <textarea id="coachNotes" rows="4" placeholder="Notes for this session (saved next to the session file, or in this browser if no folder is chosen)" style="width:100%;font:15px system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid #2d4a6b;border-radius:10px;padding:10px"></textarea>
+    </section>
     <section class="card" id="notesCard"><h2>Data checks</h2><div id="notes" style="display:flex;flex-direction:column;gap:8px"></div></section>
 
     <section class="card">
@@ -99,7 +114,7 @@ const drop = $("drop");
 drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
 async function readFile(f) {
   $("loadMsg").textContent = "Reading " + f.name + "…";
-  try { const j = JSON.parse(await f.text()); if (!j.meta || !j.packets) throw new Error("not a Boat Recorder session file"); setTimeout(() => load(j), 20); }
+  try { const j = JSON.parse(await f.text()); if (!j.meta || !j.packets) throw new Error("not a Boat Recorder session file"); curFile = null; setTimeout(() => load(j), 20); }
   catch (e) { $("loadMsg").textContent = "Couldn't open it: " + e.message; }
 }
 
@@ -150,7 +165,7 @@ function load(j) {
     // Keep the app's zero unless it is clearly too high (zeroed while something pushed in the drive direction).
     const recMed = rec.length > 50 ? median(rec) : null, appZero = d.g.zero || 0;
     let zero = appZero;
-    if (recMed != null && appZero - recMed > 150) { zero = Math.max(0, recMed); corr.push(`Seat ${s}: the app's force zero (${appZero} counts, ${(appZero * N_PER_COUNT).toFixed(0)} N) looks like it was taken while the oar was pushed; used ${zero.toFixed(0)} instead (from the recovery).`); }
+    if (recMed != null && appZero - recMed > 150) { zero = Math.max(0, recMed); d.suspect = true; corr.push(`Seat ${s}: the app's force zero (${appZero} counts, ${(appZero * N_PER_COUNT).toFixed(0)} N) looks like it was taken while the oar was pushed; used ${zero.toFixed(0)} instead (from the recovery).`); }
     d.zero = zero;
     d.strokes = st.map(x => {
       const ci = x.c, fi = x.f; let pk = -1e9, pa = 0, pi = ci;
@@ -214,9 +229,101 @@ function render() {
   $("ranges").onclick = e => { const b = e.target.closest("[data-r]"); if (!b) return; const r = R[+b.dataset.r]; range = [r[1], r[2]]; render(); };
   $("seatSel").innerHTML = seats.map(s => `<option value="${s}">${esc(seatName(s))}</option>`).join("");
   $("seatSel").onchange = () => drawSeat(+$("seatSel").value);
-  renderTable(); drawTimeline(); drawCurves(); drawSync(); drawPeak(); drawSeat(+$("seatSel").value);
+  renderTable(); renderBoat(); renderCoach(); drawTimeline(); drawCurves(); drawSync(); drawPeak(); drawSeat(+$("seatSel").value);
+  $("btnLib").style.display = "";
+  if (!$("saveDirBtn")) { const b = document.createElement("button"); b.id = "saveDirBtn"; b.onclick = saveToFolder; $("sessTitle").after(b); }
+  $("saveDirBtn").style.display = curFile || !libSupported ? "none" : ""; $("saveDirBtn").textContent = "Save to session folder";
+  if (S._notesFor !== S.m.id + (curFile ? curFile.name : "")) { S._notesFor = S.m.id + (curFile ? curFile.name : ""); loadNotes(); }
 }
 function stat(arr, f, dp = 0) { const v = arr.map(f).filter(x => x != null && isFinite(x)); return v.length ? mean(v).toFixed(dp) : "–"; }
+// ================= boat view =================
+let boatVB = [0, 0, 1200, 440], boatFocus = null, boatAnim = null;
+function polar(cx, cy, r, phiDeg, top) { const p = phiDeg * Math.PI / 180; return [cx + r * Math.sin(p), cy + (top ? -1 : 1) * r * Math.cos(p)]; }
+function arcPath(cx, cy, r, a1, a2, top) { // a = oar angle (catch negative); phi = -a so the catch swings the blade toward the bow (right)
+  const [x1, y1] = polar(cx, cy, r, -a1, top), [x2, y2] = polar(cx, cy, r, -a2, top), large = Math.abs(a2 - a1) > 180 ? 1 : 0, sweep = top ? 1 : 0;
+  return `M${cx},${cy} L${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 ${large} ${sweep} ${x2.toFixed(1)},${y2.toFixed(1)} Z`;
+}
+function renderBoat() {
+  const N = S.m.boatSize || Math.max(...S.seats, 4), sv = $("boat"), mid = 220, L = 120, Rx = 1080, step = (Rx - L) / (N + 0.5);
+  const seatX = n => Rx - step * (n - .25); // seat 1 (bow) on the right, stroke on the left, cox at the far left
+  let h = `<path d="M40,${mid} C 200,${mid - 46} 1000,${mid - 46} 1170,${mid} C 1000,${mid + 46} 200,${mid + 46} 40,${mid} Z" fill="#1f3a5a" stroke="#4d6d90" stroke-width="2"/>`;
+  h += `<text x="1150" y="${mid + 5}" fill="#9fb2c5" font-size="14" text-anchor="end">bow ▶</text><circle cx="70" cy="${mid}" r="10" fill="#2d4a6b"/><text x="70" y="${mid + 30}" fill="#9fb2c5" font-size="12" text-anchor="middle">cox</text>`;
+  for (let n = 1; n <= N; n++) {
+    const d = S.data[n], g = d ? d.g : null, side = g && g.side ? g.side : ((N - n) % 2 === 0 ? "stroke" : "bow"), top = side === "stroke", cx = seatX(n), py = mid + (top ? -1 : 1) * 70;
+    const X = d ? d.strokes.filter(inRange) : [], has = X.length >= 5, foc = boatFocus === n;
+    h += `<g data-seat="${n}" style="cursor:pointer">`;
+    h += `<rect x="${cx - 16}" y="${mid - 14}" width="32" height="28" rx="6" fill="${has ? seatCol[n] : "#2d4a6b"}" opacity="${has ? .9 : .6}"/><text x="${cx}" y="${mid + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#0b1a2e">${n}</text>`;
+    h += `<line x1="${cx - 14}" y1="${mid + (top ? -14 : 14)}" x2="${cx}" y2="${py}" stroke="#7f9bb8" stroke-width="3"/><line x1="${cx + 14}" y1="${mid + (top ? -14 : 14)}" x2="${cx}" y2="${py}" stroke="#7f9bb8" stroke-width="3"/>`;
+    if (has) {
+      const c = mean(X.map(x => x.catch)), f = mean(X.map(x => x.fin)), sl = mean(X.map(x => x.slip)), wa = mean(X.map(x => x.wash)), R0 = 95;
+      h += `<path d="${arcPath(cx, py, R0, c, c + sl, top)}" fill="#ef5350" opacity=".85"/><path d="${arcPath(cx, py, R0, c + sl, f - wa, top)}" fill="#4fc3f7" opacity=".75"/><path d="${arcPath(cx, py, R0, f - wa, f, top)}" fill="#ffb74d" opacity=".85"/>`;
+      const [bx, by] = polar(cx, py, 135, -c, top), [fx, fy] = polar(cx, py, 135, -f, top);
+      h += `<line x1="${cx}" y1="${py}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#eef3f8" stroke-width="2" opacity=".5"/><line x1="${cx}" y1="${py}" x2="${fx.toFixed(1)}" y2="${fy.toFixed(1)}" stroke="#eef3f8" stroke-width="2" opacity=".5"/>`;
+      const ly = py + (top ? -112 : 120);
+      h += `<text x="${cx}" y="${ly}" text-anchor="middle" font-size="13" fill="#eef3f8">${c.toFixed(0)}° / +${f.toFixed(0)}°</text>`;
+      if (foc) { const [sx, sy] = polar(cx, py, R0 + 16, -(c + sl / 2), top), [wx, wy] = polar(cx, py, R0 + 16, -(f - wa / 2), top);
+        h += `<text x="${sx.toFixed(1)}" y="${sy.toFixed(1)}" font-size="9" fill="#ef9a9a" text-anchor="middle">slip ${sl.toFixed(0)}°</text><text x="${wx.toFixed(1)}" y="${wy.toFixed(1)}" font-size="9" fill="#ffcc80" text-anchor="middle">wash ${wa.toFixed(0)}°</text><text x="${cx}" y="${py + (top ? 12 : -6)}" font-size="9" fill="#eef3f8" text-anchor="middle">length ${(f - c).toFixed(0)}°</text>`; }
+    } else {
+      const [bx, by] = polar(cx, py, 120, 0, top); h += `<line x1="${cx}" y1="${py}" x2="${bx}" y2="${by}" stroke="#4d6d90" stroke-width="3" stroke-dasharray="6 6"/>`;
+    }
+    h += `<circle cx="${cx}" cy="${py}" r="5" fill="#eef3f8"/>`;
+    const nm = S.nameAt(n, range[0]); if (nm) h += `<text x="${cx}" y="${mid + (top ? 40 : -26)}" text-anchor="middle" font-size="12" fill="#9fb2c5">${esc(nm)}</text>`;
+    h += `</g>`;
+  }
+  sv.innerHTML = h;
+  sv.onclick = e => { const g = e.target.closest("[data-seat]"); if (!g) { zoomBoat(null); return; } const n = +g.dataset.seat; zoomBoat(boatFocus === n ? null : n); };
+  renderBoatSide();
+}
+function zoomBoat(n) {
+  boatFocus = n && S.data[n] ? n : null; const N = S.m.boatSize || Math.max(...S.seats, 4), step = (1080 - 120) / (N + 0.5);
+  const target = boatFocus ? [1080 - step * (boatFocus - .25) - 190, 0, 380, 440] : [0, 0, 1200, 440], from = boatVB.slice(), t0 = performance.now();
+  $("btnBoatAll").style.display = boatFocus ? "" : "none"; renderBoat(); cancelAnimationFrame(boatAnim);
+  const stepF = now => { const k = Math.min(1, (now - t0) / 350), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2; boatVB = from.map((v, i) => v + (target[i] - v) * e); $("boat").setAttribute("viewBox", boatVB.join(" ")); if (k < 1) boatAnim = requestAnimationFrame(stepF); };
+  boatAnim = requestAnimationFrame(stepF);
+  if (boatFocus) { $("seatSel").value = boatFocus; drawSeat(boatFocus); }
+}
+function renderBoatSide() {
+  const el = $("boatSide"); if (!boatFocus) { el.style.display = "none"; return; }
+  const X = S.data[boatFocus].strokes.filter(inRange); el.style.display = "";
+  if (!X.length) { el.innerHTML = "No strokes from this seat in the selection."; return; }
+  const sy = X.map(x => x.sync).filter(v => v != null), rows = [["Strokes", X.length], ["Catch", stat(X, x => x.catch) + "°"], ["Finish", "+" + stat(X, x => x.fin) + "°"], ["Length", stat(X, x => x.len) + "°"], ["Slip", stat(X, x => x.slip) + "°"], ["Wash", stat(X, x => x.wash) + "°"], ["Effective", stat(X, x => x.len - x.slip - x.wash) + "°"], ["Peak handle force", stat(X, x => x.peakH) + " N"], ["Peak at", stat(X, x => x.peakA) + "°"], ["Catch timing", boatFocus === S.refSeat ? "reference" : sy.length ? (mean(sy) > 0 ? "+" : "") + mean(sy).toFixed(0) + " ms" : "–"]];
+  el.innerHTML = `<b style="font-size:17px;color:var(--ink)">${esc(seatName(boatFocus))}</b><div class="dim">gate ${esc(S.data[boatFocus].g.ser || "")}${S.data[boatFocus].flip ? " · angles flipped" : ""}</div><table style="margin-top:8px">${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table><div class="dim" style="margin-top:6px">Force curve for this seat is in "One seat in detail" below.</div>`;
+}
+$("btnBoatAll").onclick = () => zoomBoat(null);
+function renderCoach() {
+  const rows = S.seats.map(s => ({ s, X: S.data[s].strokes.filter(inRange) })).filter(r => r.X.length >= 8);
+  $("coachSub").textContent = `${fmtDur(range[0])}–${fmtDur(range[1])}`;
+  if (rows.length < 2) { $("coach").innerHTML = '<div class="dim">Pick a piece with at least 8 strokes on two or more seats.</div>'; return; }
+  const M = rows.map(r => { const X = r.X, sy = X.map(x => x.sync).filter(v => v != null), q = Math.max(3, Math.floor(X.length / 4));
+    return { s: r.s, n: X.length, name: S.nameAt(r.s, X[0].t), catch: mean(X.map(x => x.catch)), fin: mean(X.map(x => x.fin)), len: mean(X.map(x => x.len)), slip: mean(X.map(x => x.slip)), wash: mean(X.map(x => x.wash)),
+      peak: mean(X.map(x => x.peakH)), peakA: mean(X.map(x => x.peakA)), sync: r.s === S.refSeat ? null : mean(sy), syncSd: sd(sy), lenSd: sd(X.map(x => x.len)),
+      fade: X.length >= 16 ? mean(X.slice(-q).map(x => x.peakH)) / mean(X.slice(0, q).map(x => x.peakH)) - 1 : null }; });
+  const med = k => median(M.map(r => r[k]).filter(v => v != null && isFinite(v)));
+  const crew = { catch: med("catch"), fin: med("fin"), len: med("len"), slip: med("slip"), wash: med("wash"), peak: med("peak"), peakA: med("peakA") };
+  $("coach").innerHTML = M.map(r => {
+    const pts = [], good = [], badGate = !!S.data[r.s].suspect || r.peak < .6 * crew.peak;
+    if (r.sync != null && r.sync > 40) pts.push([r.sync, `<b>Late at the catch</b> by ${r.sync.toFixed(0)} ms on average vs seat ${S.refSeat}. Cue: "blade in with stroke".`]);
+    if (r.sync != null && r.sync < -40) pts.push([-r.sync, `<b>Early at the catch</b> by ${(-r.sync).toFixed(0)} ms vs seat ${S.refSeat}. Cue: "follow stroke's blade".`]);
+    if (r.syncSd > 120) pts.push([r.syncSd / 2, `<b>Catch timing varies a lot</b> stroke to stroke (±${r.syncSd.toFixed(0)} ms). Cue: "watch the back in front, same timing every stroke".`]);
+    if (r.catch - crew.catch > 4) pts.push([(r.catch - crew.catch) * 10, `<b>Short at the catch</b>: ${r.catch.toFixed(0)}° vs crew ${crew.catch.toFixed(0)}°. Cue: "full compression, reach to the same spot".`]);
+    if (crew.fin - r.fin > 4) pts.push([(crew.fin - r.fin) * 8, `<b>Short at the finish</b>: +${r.fin.toFixed(0)}° vs crew +${crew.fin.toFixed(0)}°. Cue: "draw through to the body".`]);
+    if (!badGate && r.slip - crew.slip > 4) pts.push([(r.slip - crew.slip) * 9, `<b>Missing water at the catch</b>: ${r.slip.toFixed(0)}° before force builds (crew ${crew.slip.toFixed(0)}°). Cue: "blade in, then legs".`]);
+    if (!badGate && r.wash - crew.wash > 4) pts.push([(r.wash - crew.wash) * 8, `<b>Washing out at the finish</b>: force drops ${r.wash.toFixed(0)}° early (crew ${crew.wash.toFixed(0)}°). Cue: "hold the blade in to the finish".`]);
+    if (!badGate && r.peak < .8 * crew.peak) pts.push([(1 - r.peak / crew.peak) * 300, `<b>Lower force</b> than the crew: peak ${r.peak.toFixed(0)} N vs ${crew.peak.toFixed(0)} N.`]);
+    if (!badGate && r.peakA - crew.peakA < -8) pts.push([40, `<b>Force peaks early</b> (${r.peakA.toFixed(0)}° vs crew ${crew.peakA.toFixed(0)}°): can look like a kick that dies. Cue: "keep the legs driving to square".`]);
+    if (!badGate && r.peakA - crew.peakA > 8) pts.push([40, `<b>Force peaks late</b> (+${(r.peakA - crew.peakA).toFixed(0)}° after crew): slow to connect off the catch.`]);
+    if (!badGate && r.fade != null && r.fade < -.12) pts.push([-r.fade * 300, `<b>Force fades</b> through the piece: ${(r.fade * 100).toFixed(0)}% from first to last quarter.`]);
+    if (r.lenSd > 5) pts.push([r.lenSd * 4, `<b>Stroke length varies</b> (±${r.lenSd.toFixed(1)}°). Cue: "same length every stroke".`]);
+    if (r.sync != null && Math.abs(r.sync) <= 25 && r.syncSd <= 80) good.push("catch timing tight with stroke");
+    if (Math.abs(r.len - crew.len) <= 2) good.push("length matches the crew");
+    if (!badGate && r.peak >= 1.1 * crew.peak) good.push(`strongest peak (${r.peak.toFixed(0)} N)`);
+    pts.sort((a, b) => b[0] - a[0]);
+    const warn = badGate ? `<div class="note" style="margin-top:6px"><b>Force looks unreliable on this gate</b> (${r.peak.toFixed(0)} N vs crew ${crew.peak.toFixed(0)} N). ${S.data[r.s].suspect ? " Its zero also shifted during the session, which points at the gate (e.g. a cracked gauge ribbon)." : ""} Force, slip and wash are skipped for this seat; angles and timing are still fine.</div>` : "";
+    return `<div style="background:#10243b;border-radius:12px;padding:12px;border-top:4px solid ${seatCol[r.s]}"><b style="font-size:16px">Seat ${r.s}${r.name ? " · " + esc(r.name) : ""}</b> <span class="dim">${r.n} strokes</span>
+      <ul style="margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:5px">${pts.slice(0, 3).map(p => `<li>${p[1]}</li>`).join("") || '<li>Nothing stands out against the crew in this piece.</li>'}</ul>
+      ${good.length ? `<div class="dim" style="margin-top:6px">Good: ${esc(good.join(", "))}.</div>` : ""}${warn}</div>`;
+  }).join("");
+}
 function renderTable() {
   const rows = S.seats.map(s => { const X = S.data[s].strokes.filter(inRange); return { s, X }; });
   const n = rows.reduce((a, r) => a + r.X.length, 0);
@@ -295,6 +402,68 @@ $("btnCsv").onclick = () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([head + "\n" + rows.join("\n")], { type: "text/csv" })); a.download = `strokes-${(S.m.boat || "session").replace(/\W+/g, "")}-${new Date(S.m.start).toISOString().slice(0, 10)}.csv`; a.click();
 };
 window.addEventListener("resize", () => { if (S) { clearTimeout(window._rz); window._rz = setTimeout(render, 200); } });
+// ================= session folder (File System Access API, Chrome/Edge) =================
+let dirH = null, curFile = null; // curFile: {name, handle} of the open session when it came from the folder
+function kv(mode, fn) { return new Promise((res, rej) => { const r = indexedDB.open("analysisLib", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => { const t = r.result.transaction("kv", mode), q = fn(t.objectStore("kv")); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }; r.onerror = () => rej(r.error); }); }
+const libSupported = !!window.showDirectoryPicker;
+async function initLib() {
+  if (!libSupported) { $("libMsg").textContent = "Your browser can't open folders. Use Chrome or Edge on the Mac, or open files one at a time below."; $("btnPickDir").style.display = "none"; return; }
+  try { dirH = await kv("readonly", s => s.get("dir")); } catch (e) {}
+  if (dirH) { const p = await dirH.queryPermission({ mode: "readwrite" }); if (p === "granted") listLib(); else { $("btnReconnect").style.display = ""; $("libMsg").textContent = `Folder "${dirH.name}" remembered. Click Reconnect folder to allow access again.`; } }
+}
+$("btnPickDir").onclick = async () => { try { dirH = await window.showDirectoryPicker({ id: "rowing-sessions", mode: "readwrite" }); await kv("readwrite", s => s.put(dirH, "dir")); listLib(); } catch (e) { if (e.name !== "AbortError") $("libMsg").textContent = "Couldn't open folder: " + e.message; } };
+$("btnReconnect").onclick = async () => { if (dirH && (await dirH.requestPermission({ mode: "readwrite" })) === "granted") listLib(); };
+$("btnRefresh").onclick = () => listLib();
+$("btnLib").onclick = () => { $("lib").scrollIntoView({ behavior: "smooth" }); };
+async function listLib() {
+  $("btnReconnect").style.display = "none"; $("btnRefresh").style.display = ""; $("btnPickDir").textContent = "Change folder";
+  const files = [];
+  for await (const [name, h] of dirH.entries()) if (h.kind === "file" && /\.json$/i.test(name) && !/\.notes\.json$/i.test(name)) { const f = await h.getFile(); files.push({ name, h, size: f.size, mod: f.lastModified }); }
+  files.sort((a, b) => b.mod - a.mod);
+  $("libMsg").textContent = `Folder "${dirH.name}" · ${files.length} session${files.length === 1 ? "" : "s"}. Click a name to open it; rename to anything you like.`;
+  $("libTbl").innerHTML = files.length ? `<tr><th>Session file</th><th>Saved</th><th>Size</th><th></th></tr>` + files.map((f, i) => `<tr><td><button data-open="${i}" style="min-height:34px">${esc(f.name.replace(/\.json$/i, ""))}</button></td><td>${new Date(f.mod).toLocaleString("en-NZ", { dateStyle: "medium", timeStyle: "short" })}</td><td>${(f.size / 1e6).toFixed(1)} MB</td><td><button data-ren="${i}" style="min-height:34px">Rename</button></td></tr>`).join("") : '<tr><td class="dim">No session files here yet. Open one below and click "Save to session folder", or copy the .json files from the phone into this folder.</td></tr>';
+  $("libTbl").onclick = async e => {
+    const o = e.target.closest("[data-open]"), r = e.target.closest("[data-ren]");
+    if (o) { const f = files[+o.dataset.open]; $("libMsg").textContent = "Opening " + f.name + "…"; try { const j = JSON.parse(await (await f.h.getFile()).text()); curFile = { name: f.name, h: f.h }; setTimeout(() => { load(j); $("libMsg").textContent = "Opened " + f.name; }, 20); } catch (err) { $("libMsg").textContent = "Couldn't open: " + err.message; } }
+    if (r) { const f = files[+r.dataset.ren], row = r.closest("tr"), cell = row.children[0];
+      cell.innerHTML = `<input value="${esc(f.name.replace(/\.json$/i, ""))}" aria-label="New name" style="font:15px system-ui;min-height:34px;width:min(420px,60vw);background:var(--bg);color:var(--ink);border:1px solid #2d4a6b;border-radius:8px;padding:0 8px"> <button data-save="1" style="min-height:34px">Save</button>`;
+      const inp = cell.querySelector("input"); inp.focus(); inp.select();
+      const doIt = async () => { let nn = inp.value.trim().replace(/[\\/:*?"<>|]+/g, "-"); if (!nn) return; if (!/\.json$/i.test(nn)) nn += ".json"; if (nn !== f.name) { try { await renameFile(f.name, nn); } catch (err) { alertMsg("Rename failed: " + err.message); } } listLib(); };
+      cell.querySelector("[data-save]").onclick = doIt; inp.onkeydown = ev => { if (ev.key === "Enter") doIt(); if (ev.key === "Escape") listLib(); }; }
+  };
+}
+function alertMsg(t) { $("libMsg").textContent = t; }
+async function exists(name) { try { await dirH.getFileHandle(name); return true; } catch (e) { return false; } }
+async function renameFile(oldName, newName) {
+  if (await exists(newName)) throw new Error(`"${newName}" already exists`);
+  const h = await dirH.getFileHandle(oldName);
+  if (h.move) { try { await h.move(newName); } catch (e) { await copyDel(oldName, newName); } } else await copyDel(oldName, newName);
+  const on = oldName.replace(/\.json$/i, ".notes.json"), nn = newName.replace(/\.json$/i, ".notes.json");
+  if (await exists(on)) await copyDel(on, nn);
+  if (curFile && curFile.name === oldName) curFile = { name: newName, h: await dirH.getFileHandle(newName) };
+}
+async function copyDel(a, b) { const src = await (await dirH.getFileHandle(a)).getFile(), nh = await dirH.getFileHandle(b, { create: true }), w = await nh.createWritable(); await w.write(src); await w.close(); await dirH.removeEntry(a); }
+async function saveToFolder() {
+  if (!dirH) { $("btnPickDir").click(); return; }
+  const d = new Date(S.m.start), base = `${d.toISOString().slice(0, 10)} ${S.m.boat || "session"}`.replace(/[\\/:*?"<>|]+/g, "-");
+  let name = base + ".json", k = 2; while (await exists(name)) name = `${base} (${k++}).json`;
+  const h = await dirH.getFileHandle(name, { create: true }), w = await h.createWritable(); await w.write(JSON.stringify(S.j)); await w.close();
+  curFile = { name, h }; await saveNotes(); listLib(); $("saveDirBtn").textContent = "Saved as " + name;
+}
+// ================= coach notes =================
+let noteT = null;
+async function loadNotes() {
+  let txt = ""; try { txt = localStorage.getItem("notes:" + S.m.id) || ""; } catch (e) {}
+  if (dirH && curFile) { try { const nh = await dirH.getFileHandle(curFile.name.replace(/\.json$/i, ".notes.json")); txt = JSON.parse(await (await nh.getFile()).text()).notes || txt; } catch (e) {} }
+  $("coachNotes").value = txt; $("noteSaved").textContent = "";
+}
+async function saveNotes() {
+  const txt = $("coachNotes").value; try { localStorage.setItem("notes:" + S.m.id, txt); } catch (e) {}
+  if (dirH && curFile) { try { const nh = await dirH.getFileHandle(curFile.name.replace(/\.json$/i, ".notes.json"), { create: true }), w = await nh.createWritable(); await w.write(JSON.stringify({ session: S.m.id, saved: new Date().toISOString(), notes: txt }, null, 1)); await w.close(); $("noteSaved").textContent = "saved next to " + curFile.name; return; } catch (e) {} }
+  $("noteSaved").textContent = "saved in this browser";
+}
+$("coachNotes").addEventListener("input", () => { clearTimeout(noteT); $("noteSaved").textContent = "…"; noteT = setTimeout(saveNotes, 800); });
+initLib();
 window.__load = load;
 }
 </script>
