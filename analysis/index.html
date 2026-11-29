@@ -226,7 +226,9 @@ function renderTable() {
       return `<tr><td><span style="color:${seatCol[r.s]}">■</span> ${esc(seatName(r.s))}${S.data[r.s].flip ? " <span class='dim'>(flipped)</span>" : ""}</td><td>${X.length}</td><td>${stat(X, x => x.catch)}</td><td>+${stat(X, x => x.fin)}</td><td>${stat(X, x => x.len)}</td><td>${stat(X, x => x.slip)}</td><td>${stat(X, x => x.wash)}</td><td>${stat(X, x => x.len - x.slip - x.wash)}</td><td>${stat(X, x => x.peakH)}</td><td>${stat(X, x => x.avg)}</td><td>${stat(X, x => x.peakA)}</td><td>${stat(X, x => x.work)}</td>
       <td class="${worst && worst[1] === i && worst[0] > 40 ? "warn" : ""}">${r.s === S.refSeat ? "ref" : sy.length ? (mean(sy) > 0 ? "+" : "") + mean(sy).toFixed(0) : "–"}</td><td>${r.s === S.refSeat ? "–" : sd(sy).toFixed(0)}</td><td>${sd(X.map(x => x.len)).toFixed(1)}</td></tr>`; }).join("");
 }
-function canvas(id) { const c = $(id), dpr = devicePixelRatio || 1, W = c.clientWidth, H = +c.getAttribute("height"); c.width = W * dpr; c.height = H * dpr; c.style.height = H + "px"; const x = c.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.font = "12px system-ui,sans-serif"; return { x, W, H }; }
+function canvas(id) { const c = $(id), dpr = devicePixelRatio || 1, W = c.clientWidth;
+  if (!c.dataset.h) c.dataset.h = c.getAttribute("height"); // remember the design height once; c.height changes below
+  const H = +c.dataset.h; c.width = W * dpr; c.height = H * dpr; c.style.height = H + "px"; const x = c.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.font = "12px system-ui,sans-serif"; return { x, W, H }; }
 function axisY(x, L, R, Y, ticks, fmt) { x.strokeStyle = "#24405f"; x.fillStyle = "#9fb2c5"; x.lineWidth = 1; ticks.forEach(v => { const y = Y(v); x.beginPath(); x.moveTo(L, y); x.lineTo(R, y); x.stroke(); x.fillText(fmt ? fmt(v) : v, 4, y + 4); }); }
 function drawTimeline() {
   const { x, W, H } = canvas("cvTime"), L = 44, Rr = W - 10, top = 10, chartH = H - 30 - S.seats.length * 10, T = S.T, X = t => L + (t / T) * (Rr - L);
