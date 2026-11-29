@@ -5,24 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Session Analysis · CBHS Rowing</title>
 <style>
-:root { --bg:#0b1a2e; --card:#13263f; --line:#24405f; --ink:#eef3f8; --dim:#9fb2c5; --acc:#4fc3f7; --drill:#ffb74d; --ok:#81c784; --bad:#ef9a9a; }
+/* CBHS: deep blue and black with a flash of gold */
+:root { --bg:#06090f; --card:#0e1a30; --card2:#13223d; --line:#22365c; --ink:#f2f4f8; --dim:#a9b5c9; --gold:#e3b23c; --blue:#3d7be0; --drill:#ff9f43; --ok:#7bd389; --bad:#ef5350; }
 * { box-sizing:border-box; min-width:0; }
-body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui,-apple-system,Roboto,sans-serif; }
-header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:14px 20px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:5; }
-header h1 { margin:0; font-size:19px; } header .sub { color:var(--dim); font-size:13px; flex:1; }
-main { max-width:1280px; margin:0 auto; padding:16px 20px 60px; display:flex; flex-direction:column; gap:14px; }
-.card { background:var(--card); border-radius:14px; padding:14px 16px; }
-.card h2 { margin:0 0 10px; font-size:16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+header { display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:12px 24px; background:#000; border-bottom:3px solid var(--gold); position:sticky; top:0; z-index:5; }
+.crest { width:38px; height:38px; border-radius:8px; background:linear-gradient(160deg,#16306b,#0a1733); border:2px solid var(--gold); color:var(--gold); display:grid; place-items:center; font:800 11px system-ui; letter-spacing:.5px; }
+header h1 { margin:0; font-size:18px; line-height:1.15; } header h1 small { display:block; font-size:12px; color:var(--gold); font-weight:600; letter-spacing:.4px; }
+header .sub { color:var(--dim); font-size:13px; flex:1; text-align:right; }
+main { max-width:1440px; margin:0 auto; padding:18px 24px 60px; display:flex; flex-direction:column; gap:16px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; }
+.card h2 { margin:0 0 12px; font-size:15px; letter-spacing:.2px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.card h2::before { content:""; width:4px; height:16px; border-radius:2px; background:var(--gold); }
 .card h2 .dim { font-weight:400; }
 .dim { color:var(--dim); font-size:13px; }
-button, select { font:600 14px system-ui,sans-serif; min-height:40px; border-radius:10px; border:1px solid #2d4a6b; background:var(--line); color:var(--ink); padding:0 12px; cursor:pointer; }
-button.on { background:var(--acc); color:#04223a; border-color:var(--acc); }
-button.pri { background:var(--acc); color:#04223a; border-color:var(--acc); }
-button:focus-visible, select:focus-visible { outline:3px solid var(--acc); outline-offset:2px; }
-#drop { border:2px dashed #2d4a6b; border-radius:16px; padding:48px 20px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:12px; }
-#drop.hot { border-color:var(--acc); background:#10243b; }
-.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
-.stat b { display:block; font-size:26px; font-variant-numeric:tabular-nums; }
+button, select { font:600 14px system-ui,sans-serif; min-height:40px; border-radius:10px; border:1px solid var(--line); background:var(--card2); color:var(--ink); padding:0 12px; cursor:pointer; }
+button:hover { border-color:#3a568a; }
+button.on { background:var(--gold); color:#120d02; border-color:var(--gold); }
+button.pri { background:var(--blue); color:#fff; border-color:var(--blue); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+#drop { border:2px dashed var(--line); border-radius:16px; padding:44px 20px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:12px; }
+#drop.hot { border-color:var(--gold); background:#0b1426; }
+.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; }
+.stat { background:var(--card2); border-radius:10px; padding:10px 12px; }
+.stat b { display:block; font-size:24px; font-variant-numeric:tabular-nums; }
 .stat span { color:var(--dim); font-size:12px; }
 .chips { display:flex; gap:6px; flex-wrap:wrap; }
 .fig { position:relative; width:100%; } .fig canvas { width:100%; display:block; }
@@ -30,17 +36,26 @@ button:focus-visible, select:focus-visible { outline:3px solid var(--acc); outli
 .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
 .wrap { overflow-x:auto; }
 table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
-th, td { padding:7px 8px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
-th:first-child, td:first-child { text-align:left; } th { color:var(--dim); font-weight:600; font-size:12px; }
+th, td { padding:8px 8px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+th:first-child, td:first-child { text-align:left; } th { color:var(--dim); font-weight:600; font-size:12px; position:sticky; top:0; background:var(--card); }
 td.warn { color:var(--drill); font-weight:700; }
-.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr)); gap:14px; }
-.note { background:#10243b; border-left:0; border-radius:10px; padding:10px 12px; font-size:14px; }
+.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr)); gap:16px; }
+.note { background:var(--card2); border-radius:10px; padding:10px 12px; font-size:14px; }
 .note b { color:var(--drill); }
-#hidden { display:none; }
+#hidden { display:none; grid-template-columns:minmax(0,1fr) 320px; gap:16px; align-items:start; }
+.maincol { display:flex; flex-direction:column; gap:16px; }
+aside { position:sticky; top:78px; display:flex; flex-direction:column; gap:16px; max-height:calc(100vh - 90px); overflow:auto; }
+.grp { font-size:12px; color:var(--gold); font-weight:700; letter-spacing:.4px; margin:12px 0 6px; text-transform:none; }
+.rlist { display:flex; flex-direction:column; gap:5px; }
+.rlist button { text-align:left; min-height:38px; font-weight:500; font-size:13px; display:flex; justify-content:space-between; gap:8px; }
+.rlist button span { color:var(--dim); font-size:12px; } .rlist button.on span { color:#3a2a00; }
+.selstats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.selstats div { background:var(--card2); border-radius:10px; padding:8px 10px; } .selstats b { display:block; font-size:22px; font-variant-numeric:tabular-nums; } .selstats span { font-size:12px; color:var(--dim); }
+@media (max-width:1000px) { #hidden { grid-template-columns:1fr; } aside { position:static; max-height:none; order:-1; } }
 </style>
 </head>
 <body>
-<header><h1>Session Analysis</h1><button id="btnLib" style="display:none">Sessions</button><span class="sub" id="hdrSub">CBHS Rowing · Boat Recorder files · processed on this computer only, nothing is uploaded</span><button id="btnOpen2" style="display:none">Open another session</button></header>
+<header><div class="crest" aria-hidden="true">CBHS</div><h1>Session Analysis<small>CHRISTCHURCH BOYS' HIGH SCHOOL ROWING</small></h1><button id="btnLib" style="display:none">Sessions</button><span class="sub" id="hdrSub">Processed on this computer only · nothing is uploaded</span><button id="btnOpen2" style="display:none">Open another file</button></header>
 <main>
   <section class="card" id="lib">
     <h2>Session folder <span class="dim" id="libSub">Keep your session files in one folder on this Mac. Nothing leaves this computer.</span></h2>
@@ -57,39 +72,45 @@ td.warn { color:var(--drill); font-weight:700; }
   </section>
 
   <div id="hidden">
-    <section class="card"><h2 id="sessTitle">Session</h2><div class="stats" id="overview"></div></section>
-    <section class="card"><h2>Boat view <span class="dim">arcs show each rower's average stroke in the selection: <span style="color:#ef5350">■</span> slip · <span style="color:#4fc3f7">■</span> effective · <span style="color:#ffb74d">■</span> wash. Click a seat to zoom in.</span> <button id="btnBoatAll" style="display:none">Whole boat</button></h2>
-      <div style="display:flex;gap:14px;flex-wrap:wrap"><svg id="boat" viewBox="0 0 1200 440" style="flex:3 1 560px;width:100%;height:auto;background:#0e2036;border-radius:12px;cursor:pointer" role="img" aria-label="Boat diagram with each rower's stroke arc"></svg>
-      <div id="boatSide" style="flex:1 1 240px;display:none" class="dim"></div></div>
-    </section>
-    <section class="card"><h2>Coaching <span class="dim" id="coachSub"></span></h2><div id="coach" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px"></div>
-      <div class="dim" style="margin-top:8px">Compared with the rest of the crew in the selected piece. Thresholds: catch timing ±40 ms, angles ±4°, force ±20%. Treat force on a gate flagged as unreliable with caution.</div>
-      <h2 style="margin-top:14px">Coach notes <span class="dim" id="noteSaved"></span></h2>
-      <textarea id="coachNotes" rows="4" placeholder="Notes for this session (saved next to the session file, or in this browser if no folder is chosen)" style="width:100%;font:15px system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid #2d4a6b;border-radius:10px;padding:10px"></textarea>
-    </section>
-    <section class="card" id="notesCard"><h2>Data checks</h2><div id="notes" style="display:flex;flex-direction:column;gap:8px"></div></section>
-
-    <section class="card">
-      <h2>Timeline <span class="dim">speed (line), rate (dots), drills (orange), data per seat (bars below: gaps are missing data)</span></h2>
-      <div class="fig"><canvas id="cvTime" height="320"></canvas></div>
-      <div style="margin-top:10px" class="dim">Analyse:</div>
-      <div class="chips" id="ranges" style="margin-top:6px"></div>
-      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px"><input type="checkbox" id="fullOnly" checked style="width:20px;height:20px"> Full strokes only <span class="dim">(leaves out touching/paddling, part strokes like quarter-slide or arms-only, and strokes while nearly stopped)</span></label>
-      <div class="dim" id="rangeTxt" style="margin-top:6px"></div>
-    </section>
-
-    <section class="card">
-      <h2>Crew summary <span class="dim" id="sumSub"></span></h2>
-      <div class="wrap"><table id="tbl"></table></div>
-      <div class="dim" style="margin-top:8px">Pin force from the gate (0.1 N per count). Handle force = pin × (oar − inboard) ÷ oar. Power (W) = work per stroke (handle force × handle travel, radius inboard − 6 cm) × strokes per second: an estimate, like NK's. Slip and wash: degrees at catch and finish below 30% of peak. Catch timing: + = later than the reference seat (highest seat with data). Consistency: standard deviation stroke to stroke.</div>
-      <div class="chips" style="margin-top:10px"><button id="btnCsv">Download per-stroke CSV</button></div>
-    </section>
-
-    <div class="two">
-      <section class="card"><h2>Average force curves <span class="dim">handle force vs oar angle</span></h2><div class="fig"><canvas id="cvCurve" height="340"></canvas></div><div class="legend" id="lgCurve"></div></section>
-      <section class="card"><h2>One seat in detail <select id="seatSel" aria-label="Seat"></select></h2><div class="fig"><canvas id="cvSeat" height="340"></canvas></div><div class="dim">Faint lines: individual strokes in the selection (up to 60). Thick: the average stroke.</div></section>
+    <div class="maincol">
+      <section class="card"><h2 id="sessTitle">Session</h2><div class="stats" id="overview"></div></section>
+      <section class="card" id="notesCard"><h2>Data checks</h2><div id="notes" style="display:flex;flex-direction:column;gap:8px"></div></section>
+      <section class="card">
+        <h2>Timeline <span class="dim">split (top), rate (middle), gate data (bottom: gaps are dropouts)</span></h2>
+        <div class="fig"><canvas id="cvTime" height="380"></canvas></div>
+        <div class="legend"><span><i style="background:rgba(227,178,60,.35)"></i>selected</span><span><i style="background:rgba(61,123,224,.25)"></i>pieces</span><span><i style="background:rgba(239,83,80,.25)"></i>starts</span><span><i style="background:rgba(255,159,67,.3)"></i>drills</span></div>
+      </section>
+      <section class="card"><h2>Boat view <span class="dim"><span style="color:#ef5350">■</span> slip · <span style="color:#3d7be0">■</span> effective · <span style="color:#ff9f43">■</span> wash · click a seat to zoom</span> <button id="btnBoatAll" style="display:none">Whole boat</button></h2>
+        <div style="display:flex;gap:14px;flex-wrap:wrap"><svg id="boat" viewBox="0 0 1200 440" style="flex:3 1 520px;width:100%;height:auto;background:#0a1426;border-radius:12px;cursor:pointer" role="img" aria-label="Boat diagram with each rower's stroke arc"></svg>
+        <div id="boatSide" style="flex:1 1 220px;display:none" class="dim"></div></div>
+      </section>
+      <section class="card">
+        <h2>Crew summary <span class="dim" id="sumSub"></span></h2>
+        <div class="wrap"><table id="tbl"></table></div>
+        <details style="margin-top:8px"><summary class="dim" style="cursor:pointer">What the columns mean</summary><div class="dim" style="margin-top:6px;line-height:1.6">Angles in degrees (catch negative). Slip / wash: degrees at the catch / finish below 30% of peak force. Effective = length − slip − wash. Handle force = gate pin force × (oar − inboard) ÷ oar. Mean:peak = average drive force ÷ peak (higher = fuller, more even curve). Power = work per stroke × strokes per second; share = this seat's part of the crew's measured power. Drive = seconds from catch to finish; rhythm = drive as % of the whole stroke. Catch / finish timing: + = later than the reference seat. Consistency = stroke-to-stroke spread.</div></details>
+        <div class="chips" style="margin-top:10px"><button id="btnCsv">Download per-stroke CSV</button></div>
+      </section>
+      <section class="card"><h2>Coaching <span class="dim" id="coachSub"></span></h2><div id="coach" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px"></div>
+        <div class="dim" style="margin-top:8px">Compared with the rest of the crew in the selection. Thresholds: timing ±40 ms, angles ±4°, force ±20%. Force on a ❗ gate is ignored.</div>
+        <h2 style="margin-top:16px">Coach notes <span class="dim" id="noteSaved"></span></h2>
+        <textarea id="coachNotes" rows="4" placeholder="Notes for this session (saved next to the session file, or in this browser if no folder is chosen)" style="width:100%;font:15px system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px"></textarea>
+      </section>
+      <div class="two">
+        <section class="card"><h2>Average force curves <span class="dim">handle force vs oar angle</span></h2><div class="fig"><canvas id="cvCurve" height="320"></canvas></div><div class="legend" id="lgCurve"></div></section>
+        <section class="card"><h2>One seat vs crew <select id="seatSel" aria-label="Seat"></select></h2><div class="fig"><canvas id="cvSeat" height="320"></canvas></div><div class="dim">Faint: this rower's strokes. Thick: their average. Dashed white: crew average (reliable gates).</div></section>
+      </div>
+      <section class="card"><h2>Speed vs rate <span class="dim">each dot = one piece or start; higher = faster boat at that rate</span></h2><div class="fig"><canvas id="cvRate" height="260"></canvas></div></section>
+      <section class="card"><h2>Corrections applied</h2><div id="corr" class="dim"></div></section>
     </div>
-    <section class="card"><h2>Corrections applied</h2><div id="corr" class="dim"></div></section>
+    <aside>
+      <section class="card"><h2>Analyse</h2>
+        <div class="selstats" id="selStats"></div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px"><input type="checkbox" id="fullOnly" checked style="width:20px;height:20px"> Full strokes only</label>
+        <div class="dim" id="rangeTxt" style="margin-top:4px"></div>
+        <div id="ranges"></div>
+      </section>
+      <section class="card"><h2>Crew</h2><div id="seatList" style="display:flex;flex-direction:column;gap:6px;font-size:14px"></div></section>
+    </aside>
   </div>
 </main>
 
@@ -98,7 +119,7 @@ td.warn { color:var(--drill); font-weight:700; }
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
-const COLORS = ["#4fc3f7", "#ffb74d", "#81c784", "#f48fb1", "#ce93d8", "#fff176", "#80cbc4", "#ff8a65"];
+const COLORS = ["#5aa9ff", "#e3b23c", "#7bd389", "#f28aa0", "#b79cff", "#ffe082", "#6fd3c9", "#ff9a6b"];
 const N_PER_COUNT = 0.1, HYST = 5, MIN_LEN = 30;
 let S = null, range = null, seatCol = {};
 
@@ -171,9 +192,10 @@ function load(j) {
       let work = 0, fsum = 0, fn = 0; const rad = (inb / 100 - .06);
       for (let k = ci + 1; k <= fi; k++) { const f = (fr[k] - zero) * N_PER_COUNT * hRatio, da = (a[k] - a[k - 1]) * Math.PI / 180; if (da > 0) work += f * da * rad; }
       for (let k = r; k <= w; k++) { fsum += (fr[k] - zero) * N_PER_COUNT; fn++; }
-      return { t: t[ci], catch: a[ci], fin: a[fi], len: a[fi] - a[ci], slip: a[r] - a[ci], wash: a[fi] - a[w], peak: pk, peakH: pk * hRatio, peakA: pa, avg: fn ? fsum / fn * hRatio : 0, work, ci, fi, tEnd: t[x.n], name: nameAt(s, t[ci]) };
+      let fall = 0; for (let k = ci; k <= fi; k++) fall += (fr[k] - zero) * N_PER_COUNT * hRatio; const meanDrive = fall / (fi - ci + 1);
+      return { t: t[ci], tFin: t[fi], drive: (t[fi] - t[ci]) / 1000, meanDrive, catch: a[ci], fin: a[fi], len: a[fi] - a[ci], slip: a[r] - a[ci], wash: a[fi] - a[w], peak: pk, peakH: pk * hRatio, peakA: pa, avg: fn ? fsum / fn * hRatio : 0, work, ci, fi, tEnd: t[x.n], name: nameAt(s, t[ci]) };
     });
-    d.strokes.forEach((x, k) => { const nx = d.strokes[k + 1]; x.rate = nx && nx.t - x.t < 6000 ? 60000 / (nx.t - x.t) : null; x.power = x.rate ? x.work * x.rate / 60 : null; }); // watts = work per stroke × strokes per second
+    d.strokes.forEach((x, k) => { const nx = d.strokes[k + 1]; x.rate = nx && nx.t - x.t < 6000 ? 60000 / (nx.t - x.t) : null; x.power = x.rate ? x.work * x.rate / 60 : null; x.rhythm = x.rate ? x.drive / (60 / x.rate) * 100 : null; x.mp = x.peakH > 20 ? x.meanDrive / x.peakH : null; }); // watts = work per stroke × strokes per second
   }
   // a gate whose peak force is far below the rest of the crew (or whose zero jumped) is flagged unreliable
   const pk = seats.map(s => median(data[s].strokes.map(x => x.peakH))), crewPk = median(pk.filter(isFinite));
@@ -181,10 +203,12 @@ function load(j) {
   // reference seat: most strokes among the highest seats
   const ref = seats.slice().sort((x, y) => data[y].strokes.length - data[x].strokes.length)[0];
   const refSeat = seats.filter(s => data[s].strokes.length > .8 * data[ref].strokes.length)[0];
-  const rc = data[refSeat].strokes.map(x => x.t);
+  const rc = data[refSeat].strokes.map(x => x.t), rf = data[refSeat].strokes.map(x => x.tFin);
   for (const s of seats) for (const x of data[s].strokes) {
     let lo = 0, hi = rc.length - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (rc[mid] < x.t) lo = mid; else hi = mid; }
     const nb = Math.abs(rc[lo] - x.t) < Math.abs(rc[hi] - x.t) ? rc[lo] : rc[hi]; x.sync = s === refSeat ? 0 : Math.abs(nb - x.t) < 600 ? x.t - nb : null;
+    let lo2 = 0, hi2 = rf.length - 1; while (hi2 - lo2 > 1) { const mid = (lo2 + hi2) >> 1; if (rf[mid] < x.tFin) lo2 = mid; else hi2 = mid; }
+    const nf = Math.abs(rf[lo2] - x.tFin) < Math.abs(rf[hi2] - x.tFin) ? rf[lo2] : rf[hi2]; x.fsync = s === refSeat ? 0 : Math.abs(nf - x.tFin) < 600 ? x.tFin - nf : null;
   }
   // GPS
   const gf = (j.gpsFields || []).reduce((o, k, i) => (o[k] = i, o), {}), gps = (j.gps || []).map(r => ({ t: r[gf.t_ms ?? 0], sp: r[gf.speed_ms ?? 4], acc: r[gf.acc_m ?? 3] })).filter(r => r.sp != null && r.acc < 30);
@@ -222,12 +246,14 @@ function sel(s) {
 const BAD = "❗"; // shown next to every seat whose gate force is unreliable
 function seatName(s, t) { const n = S.nameAt(s, t == null ? range[0] : t), bad = S.data[s] && S.data[s].suspect ? " " + BAD : ""; return (n ? `${s} · ${n}` : `Seat ${s}`) + bad; }
 function render() {
-  $("drop").style.display = "none"; $("hidden").style.display = "flex"; $("hidden").style.flexDirection = "column"; $("hidden").style.gap = "14px"; $("btnOpen2").style.display = "";
+  $("drop").style.display = "none"; $("hidden").style.display = "grid"; if (!S._libShown) $("lib").style.display = "none"; $("btnOpen2").style.display = "";
   const { m, T, seats, data } = S, d0 = new Date(m.start);
   $("hdrSub").textContent = "Processed on this computer only · nothing is uploaded";
   $("sessTitle").innerHTML = `${esc(m.boat || "Session")} · ${d0.toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short", year: "numeric" })} ${d0.toLocaleTimeString("en-NZ", { hour: "2-digit", minute: "2-digit" })} <span class="dim">app ${esc(m.version || "")}</span>`;
   const refStrokes = data[S.refSeat].strokes;
-  $("overview").innerHTML = [["Duration", fmtDur(T)], ["Distance", ((m.dist || 0) / 1000).toFixed(2) + " km"], ["Strokes (ref seat)", refStrokes.length.toLocaleString()], ["Median rate", median(refStrokes.map(x => x.rate).filter(Boolean)).toFixed(1)], ["Gates", seats.length], ["Pieces found", S.pieces.length], ["Starts/bursts", S.bursts.length], ["Drills", S.drills.length]]
+  const be = bestEfforts();
+  $("overview").innerHTML = [["Duration", fmtDur(T)], ["Distance", ((m.dist || 0) / 1000).toFixed(2) + " km"], ["Strokes", refStrokes.length.toLocaleString()], ["Typical rate", median(refStrokes.map(x => x.rate).filter(Boolean)).toFixed(1)],
+    ["Best 500 m", be.b500 ? fmtSplit(be.b500) : "–"], ["Best 1 min split", be.b60 ? fmtSplit(be.b60) : "–"], ["Pieces · starts", S.pieces.length + " · " + S.bursts.length], ["Gates", seats.length + (seats.some(s => data[s].suspect) ? " · 1 ❗" : "")]]
     .map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join("");
   // data checks
   const notes = [];
@@ -238,17 +264,35 @@ function render() {
   if (!notes.length) notes.push('<div class="note">All gates recorded the whole session.</div>');
   $("notes").innerHTML = notes.join("");
   $("corr").innerHTML = (S.corr.length ? S.corr.map(c => "• " + esc(c)).join("<br>") : "None needed.") + `<br>• Handle force uses oar ${S.oar} cm, inboard ${S.inb} cm (ratio ${S.hRatio.toFixed(3)}).<br>• Reference seat for catch timing: seat ${S.refSeat}.`;
-  // ranges
-  const R = [["Whole session", 0, T], ...S.pieces.map((p, i) => [`Piece ${i + 1} · ${fmtDur(p[0])}–${fmtDur(p[1])}`, p[0], p[1]]), ...S.bursts.map((p, i) => [`Start/burst ${i + 1} · ${fmtDur(p[0])} · top ${p[2].toFixed(1)} m/s`, p[0], p[1]]), ...S.drills.map(dr => [`Drill ${dr.n}: ${dr.name}`, dr.a, dr.b])];
-  $("ranges").innerHTML = R.map((r, i) => `<button data-r="${i}" class="${r[1] === range[0] && r[2] === range[1] ? "on" : ""}">${esc(r[0])}</button>`).join("");
+  // ranges (sidebar, grouped)
+  const R = [["Whole session", 0, T, "", "all"], ...S.pieces.map((p, i) => [`Piece ${i + 1}`, p[0], p[1], fmtDur(p[0]) + " · " + fmtDur(p[1] - p[0]), "Pieces"]),
+    ...S.bursts.map((p, i) => [`Start ${i + 1}`, p[0], p[1], fmtDur(p[0]) + " · top " + fmtSplit(p[2]), "Starts / bursts"]), ...S.drills.map(dr => [dr.name, dr.a, dr.b, fmtDur(dr.a), "Drills"])];
+  let html = "", grp = null; R.forEach((r, i) => { if (r[4] !== grp) { grp = r[4]; if (grp !== "all") html += `<div class="grp">${grp}</div>`; html += '<div class="rlist">'; }
+    html += `<button data-r="${i}" class="${r[1] === range[0] && r[2] === range[1] ? "on" : ""}">${esc(r[0])}<span>${esc(r[3])}</span></button>`; if (!R[i + 1] || R[i + 1][4] !== grp) html += "</div>"; });
+  $("ranges").innerHTML = html;
   $("ranges").onclick = e => { const b = e.target.closest("[data-r]"); if (!b) return; const r = R[+b.dataset.r]; range = [r[1], r[2]]; render(); };
+  // selection stats
+  const gs = S.gps.filter(g => g.t >= range[0] && g.t < range[1]), mv = gs.filter(g => g.sp >= 1.5), vAvg = mv.length ? mean(mv.map(g => g.sp)) : 0;
+  let dist = 0; for (let k = 1; k < gs.length; k++) dist += gs[k].sp * (gs[k].t - gs[k - 1].t) / 1000;
+  const rr = sel(S.refSeat).map(x => x.rate).filter(Boolean);
+  $("selStats").innerHTML = [["Avg split", vAvg ? fmtSplit(vAvg) : "–"], ["Avg rate", rr.length ? mean(rr).toFixed(1) : "–"], ["Distance", Math.round(dist) + " m"], ["Time", fmtDur(range[1] - range[0])]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
+  $("seatList").innerHTML = seats.map(s => `<div style="display:flex;align-items:center;gap:8px"><i style="width:12px;height:12px;border-radius:3px;background:${seatCol[s]};display:inline-block"></i><span style="flex:1">${esc(seatName(s))}</span><span class="dim">gate ${esc(data[s].g.ser || "")}</span></div>`).join("");
   $("seatSel").innerHTML = seats.map(s => `<option value="${s}">${esc(seatName(s))}</option>`).join("");
   $("seatSel").onchange = () => drawSeat(+$("seatSel").value);
-  renderTable(); renderBoat(); renderCoach(); drawTimeline(); drawCurves(); drawSeat(+$("seatSel").value);
+  renderTable(); renderBoat(); renderCoach(); drawTimeline(); drawCurves(); drawSeat(+$("seatSel").value); drawRate();
   $("btnLib").style.display = "";
   if (!$("saveDirBtn")) { const b = document.createElement("button"); b.id = "saveDirBtn"; b.onclick = saveToFolder; $("sessTitle").after(b); }
   $("saveDirBtn").style.display = curFile || !libSupported ? "none" : ""; $("saveDirBtn").textContent = "Save to session folder";
   if (S._notesFor !== S.m.id + (curFile ? curFile.name : "")) { S._notesFor = S.m.id + (curFile ? curFile.name : ""); loadNotes(); }
+}
+const fmtSplit = v => { if (!v || v < .5) return "–"; const t = 500 / v, m = Math.floor(t / 60); return m + ":" + (t - m * 60).toFixed(1).padStart(4, "0"); };
+function bestEfforts() { // fastest 500 m and fastest 60 s from GPS speed
+  const g = S.gps; let b60 = 0, b500 = 0, j = 0, d = 0;
+  for (let i = 0; i < g.length; i++) { // 60 s window
+    while (j < g.length && g[j].t - g[i].t < 60000) j++; if (j < g.length) { let sum = 0; for (let k = i; k < j; k++) sum += g[k].sp; b60 = Math.max(b60, sum / (j - i)); } }
+  const cum = [0]; for (let k = 1; k < g.length; k++) cum.push(cum[k - 1] + g[k].sp * (g[k].t - g[k - 1].t) / 1000);
+  for (let i = 0, k = 0; i < g.length; i++) { while (k < g.length && cum[k] - cum[i] < 500) k++; if (k < g.length) b500 = Math.max(b500, 500 / ((g[k].t - g[i].t) / 1000)); }
+  return { b60, b500 };
 }
 function stat(arr, f, dp = 0) { const v = arr.map(f).filter(x => x != null && isFinite(x)); return v.length ? mean(v).toFixed(dp) : "–"; }
 // ================= boat view =================
@@ -261,7 +305,7 @@ function arcPath(cx, cy, r, a1, a2, top) { // a = oar angle (catch negative); ph
 function renderBoat() {
   const N = S.m.boatSize || Math.max(...S.seats, 4), sv = $("boat"), mid = 220, L = 120, Rx = 1080, step = (Rx - L) / (N + 0.5);
   const seatX = n => Rx - step * (n - .25); // seat 1 (bow) on the right, stroke on the left, cox at the far left
-  let h = `<path d="M40,${mid} C 200,${mid - 46} 1000,${mid - 46} 1170,${mid} C 1000,${mid + 46} 200,${mid + 46} 40,${mid} Z" fill="#1f3a5a" stroke="#4d6d90" stroke-width="2"/>`;
+  let h = `<path d="M40,${mid} C 200,${mid - 46} 1000,${mid - 46} 1170,${mid} C 1000,${mid + 46} 200,${mid + 46} 40,${mid} Z" fill="#16284a" stroke="#e3b23c" stroke-width="2"/>`;
   h += `<text x="1150" y="${mid + 5}" fill="#9fb2c5" font-size="14" text-anchor="end">bow ▶</text><circle cx="70" cy="${mid}" r="10" fill="#2d4a6b"/><text x="70" y="${mid + 30}" fill="#9fb2c5" font-size="12" text-anchor="middle">cox</text>`;
   for (let n = 1; n <= N; n++) {
     const d = S.data[n], g = d ? d.g : null, side = g && g.side ? g.side : ((N - n) % 2 === 0 ? "stroke" : "bow"), top = side === "stroke", cx = seatX(n), py = mid + (top ? -1 : 1) * 70;
@@ -271,7 +315,7 @@ function renderBoat() {
     h += `<line x1="${cx - 14}" y1="${mid + (top ? -14 : 14)}" x2="${cx}" y2="${py}" stroke="#7f9bb8" stroke-width="3"/><line x1="${cx + 14}" y1="${mid + (top ? -14 : 14)}" x2="${cx}" y2="${py}" stroke="#7f9bb8" stroke-width="3"/>`;
     if (has) {
       const c = mean(X.map(x => x.catch)), f = mean(X.map(x => x.fin)), sl = mean(X.map(x => x.slip)), wa = mean(X.map(x => x.wash)), R0 = 95;
-      h += `<path d="${arcPath(cx, py, R0, c, c + sl, top)}" fill="#ef5350" opacity=".85"/><path d="${arcPath(cx, py, R0, c + sl, f - wa, top)}" fill="#4fc3f7" opacity=".75"/><path d="${arcPath(cx, py, R0, f - wa, f, top)}" fill="#ffb74d" opacity=".85"/>`;
+      h += `<path d="${arcPath(cx, py, R0, c, c + sl, top)}" fill="#ef5350" opacity=".85"/><path d="${arcPath(cx, py, R0, c + sl, f - wa, top)}" fill="#3d7be0" opacity=".8"/><path d="${arcPath(cx, py, R0, f - wa, f, top)}" fill="#ff9f43" opacity=".9"/>`;
       const [bx, by] = polar(cx, py, 135, -c, top), [fx, fy] = polar(cx, py, 135, -f, top);
       h += `<line x1="${cx}" y1="${py}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#eef3f8" stroke-width="2" opacity=".5"/><line x1="${cx}" y1="${py}" x2="${fx.toFixed(1)}" y2="${fy.toFixed(1)}" stroke="#eef3f8" stroke-width="2" opacity=".5"/>`;
       const ly = py + (top ? -112 : 120);
@@ -350,29 +394,47 @@ function renderTable() {
   $("sumSub").textContent = `${fmtDur(range[1] - range[0])} selected · ${n} seat-strokes${pw.length ? ` · average ${mean(pw).toFixed(0)} W per rower (${pw.length} reliable gates)` : ""}`;
   const syncs = rows.map(r => mean(r.X.map(x => x.sync).filter(v => v != null)));
   const worst = syncs.map((v, i) => [Math.abs(v || 0), i]).sort((a, b) => b[0] - a[0])[0];
-  $("tbl").innerHTML = `<tr><th>Seat</th><th>Strokes</th><th>Catch °</th><th>Finish °</th><th>Length °</th><th>Slip °</th><th>Wash °</th><th>Eff. length °</th><th>Peak handle N</th><th>Avg handle N</th><th>Peak at °</th><th>Work J</th><th>Power W</th><th>Catch timing ms</th><th>Timing consistency ms</th><th>Length consistency °</th></tr>` +
-    rows.map((r, i) => { const X = r.X; if (!X.length) return `<tr><td><span style="color:${seatCol[r.s]}">■</span> ${esc(seatName(r.s))}</td><td>0</td><td colspan="14" class="dim" style="text-align:left">no data in this selection</td></tr>`;
-      const sy = X.map(x => x.sync).filter(v => v != null);
-      return `<tr${S.data[r.s].suspect ? ' style="background:rgba(239,83,80,.12)" title="Gate force unreliable: force, power, slip and wash not to be trusted"' : ""}><td><span style="color:${seatCol[r.s]}">■</span> ${esc(seatName(r.s))}${S.data[r.s].flip ? " <span class='dim'>(flipped)</span>" : ""}</td><td>${X.length}</td><td>${stat(X, x => x.catch)}</td><td>+${stat(X, x => x.fin)}</td><td>${stat(X, x => x.len)}</td><td>${stat(X, x => x.slip)}</td><td>${stat(X, x => x.wash)}</td><td>${stat(X, x => x.len - x.slip - x.wash)}</td><td>${stat(X, x => x.peakH)}</td><td>${stat(X, x => x.avg)}</td><td>${stat(X, x => x.peakA)}</td><td>${stat(X, x => x.work)}</td><td>${stat(X, x => x.power)}</td>
-      <td class="${worst && worst[1] === i && worst[0] > 40 ? "warn" : ""}">${r.s === S.refSeat ? "ref" : sy.length ? (mean(sy) > 0 ? "+" : "") + mean(sy).toFixed(0) : "–"}</td><td>${r.s === S.refSeat ? "–" : sd(sy).toFixed(0)}</td><td>${sd(X.map(x => x.len)).toFixed(1)}</td></tr>`; }).join("");
+  const totP = rows.filter(r => !S.data[r.s].suspect).reduce((t, r) => t + (mean(r.X.map(x => x.power).filter(v => v != null)) || 0), 0);
+  const hd = ["Seat", "Strokes", "Catch °", "Finish °", "Length °", "Slip °", "Wash °", "Eff. °", "Peak N", "Peak at °", "Mean:peak", "Power W", "Share", "Drive s", "Rhythm %", "Catch ms", "Finish ms", "Timing ± ms", "Length ± °"];
+  $("tbl").innerHTML = `<tr>${hd.map(h => `<th>${h}</th>`).join("")}</tr>` +
+    rows.map((r, i) => { const X = r.X, bad = S.data[r.s].suspect, F = v => bad ? `<span class="dim">${v}</span>` : v;
+      if (!X.length) return `<tr><td><span style="color:${seatCol[r.s]}">■</span> ${esc(seatName(r.s))}</td><td>0</td><td colspan="${hd.length - 2}" class="dim" style="text-align:left">no data in this selection</td></tr>`;
+      const sy = X.map(x => x.sync).filter(v => v != null), fy = X.map(x => x.fsync).filter(v => v != null), pw = mean(X.map(x => x.power).filter(v => v != null)), ref = r.s === S.refSeat;
+      return `<tr${bad ? ' style="background:rgba(239,83,80,.12)" title="Gate force unreliable: force, power, slip and wash not to be trusted"' : ""}><td><span style="color:${seatCol[r.s]}">■</span> ${esc(seatName(r.s))}</td><td>${X.length}</td>
+      <td>${stat(X, x => x.catch)}</td><td>+${stat(X, x => x.fin)}</td><td>${stat(X, x => x.len)}</td><td>${F(stat(X, x => x.slip))}</td><td>${F(stat(X, x => x.wash))}</td><td>${F(stat(X, x => x.len - x.slip - x.wash))}</td>
+      <td>${F(stat(X, x => x.peakH))}</td><td>${F(stat(X, x => x.peakA))}</td><td>${F(stat(X, x => x.mp, 2))}</td><td>${F(isFinite(pw) ? pw.toFixed(0) : "–")}</td><td>${bad || !totP ? '<span class="dim">–</span>' : (pw / totP * 100).toFixed(0) + "%"}</td>
+      <td>${stat(X, x => x.drive, 2)}</td><td>${stat(X, x => x.rhythm)}</td>
+      <td class="${worst && worst[1] === i && worst[0] > 40 ? "warn" : ""}">${ref ? "ref" : sy.length ? (mean(sy) > 0 ? "+" : "") + mean(sy).toFixed(0) : "–"}</td><td>${ref ? "ref" : fy.length ? (mean(fy) > 0 ? "+" : "") + mean(fy).toFixed(0) : "–"}</td>
+      <td>${ref ? "–" : sd(sy).toFixed(0)}</td><td>${sd(X.map(x => x.len)).toFixed(1)}</td></tr>`; }).join("");
 }
 function canvas(id) { const c = $(id), dpr = devicePixelRatio || 1, W = c.clientWidth;
   if (!c.dataset.h) c.dataset.h = c.getAttribute("height"); // remember the design height once; c.height changes below
   const H = +c.dataset.h; c.width = W * dpr; c.height = H * dpr; c.style.height = H + "px"; const x = c.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.font = "12px system-ui,sans-serif"; return { x, W, H }; }
-function axisY(x, L, R, Y, ticks, fmt) { x.strokeStyle = "#24405f"; x.fillStyle = "#9fb2c5"; x.lineWidth = 1; ticks.forEach(v => { const y = Y(v); x.beginPath(); x.moveTo(L, y); x.lineTo(R, y); x.stroke(); x.fillText(fmt ? fmt(v) : v, 4, y + 4); }); }
+function axisY(x, L, R, Y, ticks, fmt) { x.strokeStyle = "#1d2f52"; x.fillStyle = "#a9b5c9"; x.lineWidth = 1; ticks.forEach(v => { const y = Y(v); x.beginPath(); x.moveTo(L, y); x.lineTo(R, y); x.stroke(); x.fillText(fmt ? fmt(v) : v, 4, y + 4); }); }
 function drawTimeline() {
-  const { x, W, H } = canvas("cvTime"), L = 44, Rr = W - 10, top = 10, chartH = H - 30 - S.seats.length * 10, T = S.T, X = t => L + (t / T) * (Rr - L);
-  const Ys = v => top + chartH - (v / 6) * chartH;
-  S.drills.forEach(d => { x.fillStyle = "rgba(255,183,77,.18)"; x.fillRect(X(d.a), top, X(d.b) - X(d.a), chartH); });
-  x.fillStyle = "rgba(79,195,247,.10)"; x.fillRect(X(range[0]), top, X(range[1]) - X(range[0]), chartH);
-  axisY(x, L, Rr, Ys, [0, 2, 4, 6], v => v + " m/s");
-  x.strokeStyle = "#4fc3f7"; x.lineWidth = 1.5; x.beginPath(); S.gps.forEach((g, k) => { const px = X(g.t), py = Ys(Math.min(6, g.sp)); k ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke();
-  x.fillStyle = "#ffb74d"; S.data[S.refSeat].strokes.forEach(s => { if (s.rate) { x.fillRect(X(s.t), Ys(s.rate / 8) - 1, 2, 2); } });
-  S.seats.forEach((s, i) => { const d = S.data[s], y = top + chartH + 10 + i * 10; x.fillStyle = "#3b1a1d"; x.fillRect(L, y, Rr - L, 6); x.fillStyle = seatCol[s];
-    let a = d.t[0]; for (let k = 1; k <= d.t.length; k++) { if (k === d.t.length || d.t[k] - d.t[k - 1] > 1000) { x.fillRect(X(a), y, Math.max(1, X(d.t[k - 1]) - X(a)), 6); if (k < d.t.length) a = d.t[k]; } }
-    x.fillStyle = "#9fb2c5"; x.fillText(s, 26, y + 7); });
-  x.fillStyle = "#9fb2c5"; for (let m = 0; m <= T / 60000; m += 10) x.fillText(m + "′", X(m * 60000) - 6, H - 2);
-  x.fillStyle = "#ffb74d"; x.fillText("rate ÷ 8", Rr - 54, top + 12);
+  const { x, W, H } = canvas("cvTime"), L = 52, Rr = W - 12, T = S.T, X = t => L + (t / T) * (Rr - L);
+  const nS = S.seats.length, gateH = nS * 14 + 8, top = 8, gap = 18, avail = H - top - gateH - 22 - gap * 2, spH = avail * .58, rtH = avail * .42;
+  const y0 = top, y1 = y0 + spH + gap, y2 = y1 + rtH + gap;
+  const band = (a, b, c) => { x.fillStyle = c; x.fillRect(X(a), y0, Math.max(2, X(b) - X(a)), y2 - y0 - gap / 2); };
+  S.pieces.forEach(p => band(p[0], p[1], "rgba(61,123,224,.16)")); S.bursts.forEach(p => band(p[0], p[1], "rgba(239,83,80,.20)")); S.drills.forEach(d => band(d.a, d.b, "rgba(255,159,67,.22)"));
+  if (range[0] > 0 || range[1] < T) { band(range[0], range[1], "rgba(227,178,60,.20)"); x.strokeStyle = "#e3b23c"; x.lineWidth = 1.5; x.strokeRect(X(range[0]), y0, X(range[1]) - X(range[0]), y2 - y0 - gap / 2); }
+  // split: faster is higher; 1:20 to 3:30 per 500 m
+  const sMin = 80, sMax = 210, Ysp = sec => y0 + (Math.min(sMax, Math.max(sMin, sec)) - sMin) / (sMax - sMin) * spH;
+  axisY(x, L, Rr, Ysp, [90, 120, 150, 180, 210], v => Math.floor(v / 60) + ":" + String(v % 60).padStart(2, "0"));
+  x.strokeStyle = "#5aa9ff"; x.lineWidth = 1.6; x.beginPath(); let pen = false;
+  S.gps.forEach(g => { if (g.sp < 1.5) { pen = false; return; } const px = X(g.t), py = Ysp(500 / g.sp); pen ? x.lineTo(px, py) : x.moveTo(px, py); pen = true; }); x.stroke();
+  x.fillStyle = "#5aa9ff"; x.fillText("split /500 m", L + 6, y0 + 12);
+  // rate: smoothed line from the reference seat
+  const Yr = v => y1 + rtH - (Math.min(44, Math.max(14, v)) - 14) / 30 * rtH; axisY(x, L, Rr, Yr, [16, 24, 32, 40]);
+  const rs = S.data[S.refSeat].strokes.filter(z => z.rate); x.strokeStyle = "#e3b23c"; x.lineWidth = 1.6; x.beginPath(); pen = false;
+  rs.forEach((z, k) => { const w = rs.slice(Math.max(0, k - 2), k + 3).filter(q => Math.abs(q.t - z.t) < 15000), v = mean(w.map(q => q.rate)), px = X(z.t), py = Yr(v);
+    if (k && z.t - rs[k - 1].t > 8000) pen = false; pen ? x.lineTo(px, py) : x.moveTo(px, py); pen = true; }); x.stroke();
+  x.fillStyle = "#e3b23c"; x.fillText("rate (spm)", L + 6, y1 + 12);
+  // gate data bars
+  S.seats.forEach((s, i) => { const d = S.data[s], y = y2 + i * 14; x.fillStyle = "rgba(239,83,80,.35)"; x.fillRect(L, y, Rr - L, 9); x.fillStyle = seatCol[s];
+    let a = d.t[0]; for (let k = 1; k <= d.t.length; k++) { if (k === d.t.length || d.t[k] - d.t[k - 1] > 1000) { x.fillRect(X(a), y, Math.max(1, X(d.t[k - 1]) - X(a)), 9); if (k < d.t.length) a = d.t[k]; } }
+    x.fillStyle = d.suspect ? "#ef5350" : "#a9b5c9"; x.fillText(s + (d.suspect ? " !" : ""), 8, y + 9); });
+  x.fillStyle = "#a9b5c9"; const stepM = T > 90 * 60000 ? 15 : 10; for (let m = 0; m <= T / 60000; m += stepM) x.fillText(m + " min", X(m * 60000) - 12, H - 4);
 }
 function curveOf(X, d) { // align every drive from catch (0%) to finish (100%), average force and angle at each step, then smooth lightly
   const K = 40, fa = new Array(K + 1).fill(0), aa = new Array(K + 1).fill(0); let n = 0;
@@ -388,23 +450,9 @@ function drawCurves() {
   const cs = S.seats.map(s => ({ s, c: curveOf(sel(s), S.data[s]) }));
   const fM = Math.max(200, ...cs.flatMap(o => o.c.map(p => p[1]))) * 1.1, Y = f => B - (Math.max(0, f) / fM) * (B - 10);
   axisY(x, L, Rr, Y, [0, 100, 200, 300, 400, 500, 600].filter(v => v < fM), v => v + " N");
-  [-60, -40, -20, 0, 20, 40].forEach(v => { x.fillStyle = "#9fb2c5"; x.fillText((v > 0 ? "+" : "") + v + "°", X(v) - 10, H - 4); });
+  [-60, -40, -20, 0, 20, 40].forEach(v => { x.fillStyle = "#a9b5c9"; x.fillText((v > 0 ? "+" : "") + v + "°", X(v) - 10, H - 4); });
   cs.forEach(o => { if (!o.c.length) return; x.strokeStyle = seatCol[o.s]; x.lineWidth = 2.5; x.beginPath(); o.c.forEach((p, k) => k ? x.lineTo(X(p[0]), Y(p[1])) : x.moveTo(X(p[0]), Y(p[1]))); x.stroke(); });
   $("lgCurve").innerHTML = S.seats.map(s => `<span><i style="background:${seatCol[s]}"></i>${esc(seatName(s))}</span>`).join("");
-}
-function drawSync() {
-  const { x, W, H } = canvas("cvSync"), L = 54, Rr = W - 10, B = H - 22, lim = 400, Y = v => 10 + (B - 10) / 2 - (v / lim) * (B - 10) / 2, X = t => L + (t - range[0]) / (range[1] - range[0]) * (Rr - L);
-  axisY(x, L, Rr, Y, [-400, -200, 0, 200, 400], v => (v > 0 ? "+" : "") + v + " ms");
-  S.seats.forEach(s => { if (s === S.refSeat) return; x.fillStyle = seatCol[s]; sel(s).forEach(st => { if (st.sync != null) x.fillRect(X(st.t) - 1, Y(Math.max(-lim, Math.min(lim, st.sync))) - 1, 3, 3); }); });
-  x.fillStyle = "#9fb2c5"; x.fillText("later ↑", Rr - 50, 22); x.fillText("earlier ↓", Rr - 58, B - 4);
-  $("lgSync").innerHTML = S.seats.filter(s => s !== S.refSeat).map(s => `<span><i style="background:${seatCol[s]}"></i>${esc(seatName(s))}</span>`).join("") + `<span class="dim">vs seat ${S.refSeat}</span>`;
-}
-function drawPeak() {
-  const { x, W, H } = canvas("cvPeak"), L = 44, Rr = W - 10, B = H - 22, X = t => L + (t - range[0]) / (range[1] - range[0]) * (Rr - L);
-  const series = S.seats.map(s => { const X0 = sel(s); return { s, p: X0.map((st, k) => [st.t, mean(X0.slice(Math.max(0, k - 9), k + 1).map(q => q.peakH))]) }; });
-  const fM = Math.max(200, ...series.flatMap(o => o.p.map(p => p[1]))) * 1.1, Y = f => B - f / fM * (B - 10);
-  axisY(x, L, Rr, Y, [0, 100, 200, 300, 400, 500, 600].filter(v => v < fM), v => v + " N");
-  series.forEach(o => { x.strokeStyle = seatCol[o.s]; x.lineWidth = 2; x.beginPath(); let prev = null; o.p.forEach(p => { if (prev && p[0] - prev > 15000) x.moveTo(X(p[0]), Y(p[1])); else if (!prev) x.moveTo(X(p[0]), Y(p[1])); else x.lineTo(X(p[0]), Y(p[1])); prev = p[0]; }); x.stroke(); });
 }
 function drawSeat(s) {
   const { x, W, H } = canvas("cvSeat"), L = 44, Rr = W - 10, B = H - 22, d = S.data[s], Xs = sel(s), Xa = a => L + (a + 70) / 120 * (Rr - L);
@@ -414,7 +462,21 @@ function drawSeat(s) {
   x.globalAlpha = .15; x.strokeStyle = seatCol[s]; x.lineWidth = 1;
   sample.forEach(st => { x.beginPath(); for (let k = st.ci; k <= st.fi; k++) { const f = (d.fr[k] - d.zero) * N_PER_COUNT * S.hRatio; k === st.ci ? x.moveTo(Xa(d.a[k]), Y(f)) : x.lineTo(Xa(d.a[k]), Y(f)); } x.stroke(); });
   x.globalAlpha = 1; x.lineWidth = 3.5; x.beginPath(); c.forEach((p, k) => k ? x.lineTo(Xa(p[0]), Y(p[1])) : x.moveTo(Xa(p[0]), Y(p[1]))); x.stroke();
-  [-60, -40, -20, 0, 20, 40].forEach(v => { x.fillStyle = "#9fb2c5"; x.fillText((v > 0 ? "+" : "") + v + "°", Xa(v) - 10, H - 4); });
+  const others = S.seats.filter(q => q !== s && !S.data[q].suspect).map(q => curveOf(sel(q), S.data[q])).filter(c => c.length);
+  if (others.length) { const crew = others[0].map((_, i) => [mean(others.map(c => c[i][0])), mean(others.map(c => c[i][1]))]); x.setLineDash([6, 5]); x.strokeStyle = "#f2f4f8"; x.lineWidth = 2; x.beginPath(); crew.forEach((p, k) => k ? x.lineTo(Xa(p[0]), Y(p[1])) : x.moveTo(Xa(p[0]), Y(p[1]))); x.stroke(); x.setLineDash([]); }
+  [-60, -40, -20, 0, 20, 40].forEach(v => { x.fillStyle = "#a9b5c9"; x.fillText((v > 0 ? "+" : "") + v + "°", Xa(v) - 10, H - 4); });
+}
+function drawRate() { // each piece/start: average rate vs average split
+  const { x, W, H } = canvas("cvRate"), L = 52, Rr = W - 12, B = H - 24;
+  const pts = [...S.pieces.map((p, i) => ["P" + (i + 1), p, "#5aa9ff"]), ...S.bursts.map((p, i) => ["S" + (i + 1), p, "#ef5350"])].map(([lab, p, c]) => {
+    const r = S.data[S.refSeat].strokes.filter(z => z.t >= p[0] && z.t < p[1] && z.rate).map(z => z.rate), g = S.gps.filter(q => q.t >= p[0] && q.t < p[1] && q.sp >= 1.5).map(q => q.sp);
+    return r.length && g.length ? { lab, c, rate: median(r), sp: mean(g) } : null; }).filter(Boolean);
+  if (!pts.length) { x.fillStyle = "#a9b5c9"; x.fillText("No pieces or starts found.", L, 30); return; }
+  const rMin = Math.floor(Math.min(...pts.map(p => p.rate)) / 2) * 2 - 2, rMax = Math.ceil(Math.max(...pts.map(p => p.rate)) / 2) * 2 + 2, X = r => L + (r - rMin) / (rMax - rMin) * (Rr - L);
+  const sMin = Math.min(...pts.map(p => 500 / p.sp)) - 5, sMax = Math.max(...pts.map(p => 500 / p.sp)) + 5, Y = sec => 10 + (sec - sMin) / (sMax - sMin) * (B - 10);
+  const ticks = []; for (let v = Math.ceil(sMin / 10) * 10; v <= sMax; v += 10) ticks.push(v); axisY(x, L, Rr, Y, ticks, v => Math.floor(v / 60) + ":" + String(Math.round(v % 60)).padStart(2, "0"));
+  for (let r = rMin; r <= rMax; r += 2) { x.fillStyle = "#a9b5c9"; x.fillText(r, X(r) - 6, H - 6); } x.fillText("rate (spm)", L, H - 6 - 14);
+  pts.forEach(p => { x.fillStyle = p.c; x.beginPath(); x.arc(X(p.rate), Y(500 / p.sp), 6, 0, 7); x.fill(); x.fillStyle = "#f2f4f8"; x.font = "600 12px system-ui"; x.fillText(p.lab, X(p.rate) + 9, Y(500 / p.sp) + 4); x.font = "12px system-ui"; });
 }
 $("btnCsv").onclick = () => {
   const head = "seat,rower,time_s,catch_deg,finish_deg,length_deg,slip_deg,wash_deg,peak_pin_N,peak_handle_N,avg_handle_N,peak_angle_deg,work_J,power_W,rate_spm,catch_timing_ms";
@@ -434,7 +496,7 @@ async function initLib() {
 $("btnPickDir").onclick = async () => { try { dirH = await window.showDirectoryPicker({ id: "rowing-sessions", mode: "readwrite" }); await kv("readwrite", s => s.put(dirH, "dir")); listLib(); } catch (e) { if (e.name !== "AbortError") $("libMsg").textContent = "Couldn't open folder: " + e.message; } };
 $("btnReconnect").onclick = async () => { if (dirH && (await dirH.requestPermission({ mode: "readwrite" })) === "granted") listLib(); };
 $("btnRefresh").onclick = () => listLib();
-$("btnLib").onclick = () => { $("lib").scrollIntoView({ behavior: "smooth" }); };
+$("btnLib").onclick = () => { const l = $("lib"), show = l.style.display === "none"; l.style.display = show ? "" : "none"; if (S) S._libShown = show; if (show) window.scrollTo({ top: 0, behavior: "smooth" }); };
 async function listLib() {
   $("btnReconnect").style.display = "none"; $("btnRefresh").style.display = ""; $("btnPickDir").textContent = "Change folder";
   const files = [];
